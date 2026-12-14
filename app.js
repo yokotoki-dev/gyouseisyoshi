@@ -449,8 +449,9 @@
       input.indeterminate = state === 'some';
     });
     $('category-summary').textContent = 'カテゴリ: ' + summarizeCategorySelection(selectedCategoryIds, visibleCategories);
-    $('category-toggle').classList.toggle('active', selectedCategoryIds.size > 0);
+    $('category-toggle').classList.toggle('active', selectedCategoryIds.size > 0 && !isAllCategoriesSelected(selectedCategoryIds, visibleCategories));
     $('category-clear-btn').disabled = selectedCategoryIds.size === 0;
+    $('category-all-btn').disabled = isAllCategoriesSelected(selectedCategoryIds, visibleCategories);
   }
 
   function onCategorySelectionChanged() {
@@ -467,6 +468,8 @@
   function setupCategoryFilter() {
     $('category-toggle').addEventListener('click', () => setCategoryPanelOpen($('category-panel').hidden));
     $('category-clear-btn').addEventListener('click', () => { selectedCategoryIds = new Set(); onCategorySelectionChanged(); });
+    // 全部にチェックを入れる(そこから、除きたいカテゴリだけ外す使い方)
+    $('category-all-btn').addEventListener('click', () => { selectedCategoryIds = new Set(visibleCategories.map(c => c.id)); onCategorySelectionChanged(); });
     $('category-options').addEventListener('change', e => {
       const input = e.target;
       if (input.dataset.group !== undefined) {
@@ -533,7 +536,7 @@
 
     // 並べ替え中で、「すべてのカテゴリ」または「2つ以上のカテゴリ」を選んでいるときは、カテゴリの区切りを取り払い、
     // 横断的な1つの順番で表示する(「次へ」の挙動と一致させるため)。1つだけ選んでいるときは、そのカテゴリの中で並べ替える
-    const isCrossCategorySort = shouldMergeCategories(selectedCategoryIds.size, sortMode);
+    const isCrossCategorySort = shouldMergeCategories(isAllCategoriesSelected(selectedCategoryIds, visibleCategories) ? 0 : selectedCategoryIds.size, sortMode);
 
     if (isCrossCategorySort) {
       filtered.slice().sort(getThemeComparator(sortMode, comparatorContext())).forEach(t => el.appendChild(buildThemeLink(t)));

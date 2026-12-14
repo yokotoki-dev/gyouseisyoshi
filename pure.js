@@ -120,10 +120,20 @@
   }
 
   // 選んでいるカテゴリ(Set)の要約。何も選んでいないときは「すべて」。categories: 並び順のカテゴリ(名前の順番を、カテゴリ順にそろえる)
+  //   全部選んでいるときも「すべて」。ほぼ全部(3つ以上選んでいて、外したのが2つまで)のときは「基礎知識を除く」のように、外したほうを出す
   function summarizeCategorySelection(selectedIds, categories) {
-    const names = (categories || []).filter(c => selectedIds.has(c.id)).map(c => c.name);
-    if (!names.length) return 'すべて';
+    const list = categories || [];
+    const names = list.filter(c => selectedIds.has(c.id)).map(c => c.name);
+    if (!names.length || names.length === list.length) return 'すべて';
+    const excluded = list.filter(c => !selectedIds.has(c.id)).map(c => c.name);
+    if (names.length >= 3 && excluded.length <= 2) return excluded.join('・') + 'を除く';
     return names.length === 1 ? names[0] : `${names[0]} ほか${names.length - 1}`;
+  }
+
+  // いま選べるカテゴリを、全部選んでいるか(全部選んでいるのは、何も選んでいないのと同じ「すべて」の扱い)
+  function isAllCategoriesSelected(selectedIds, categories) {
+    const list = categories || [];
+    return list.length > 0 && list.every(c => selectedIds.has(c.id));
   }
 
   // まとまりの選択状態: 'all'(全部) / 'some'(一部) / 'none'(なし)
