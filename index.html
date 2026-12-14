@@ -25,8 +25,18 @@
       <input type="search" id="search-input" class="search-input" placeholder="キーワードで検索" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="検索">
     </div>
     <p id="search-status" class="search-status" hidden></p>
-    <div class="filter-selectors">
-      <select id="filter-category-select"></select>
+    <div class="category-filter">
+      <button type="button" id="category-toggle" class="category-toggle" aria-expanded="false" aria-controls="category-panel">
+        <span id="category-summary">カテゴリ: すべて</span>
+        <span class="category-toggle-arrow" aria-hidden="true">▾</span>
+      </button>
+      <div id="category-panel" class="category-panel" hidden>
+        <div class="category-panel-head">
+          <span class="category-panel-note">複数選べます(右の数字は、テーマ数)</span>
+          <button type="button" id="category-clear-btn" class="mode-toggle-btn" disabled>すべて解除</button>
+        </div>
+        <div id="category-options" class="category-options"></div>
+      </div>
     </div>
     <div class="list-filters">
       <button class="filter-btn active" data-filter="all">すべて</button>

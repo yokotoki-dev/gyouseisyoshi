@@ -29,6 +29,8 @@
   // スマホのブラウザは、裏に回したページを、メモリ節約のために、破棄することがある(戻ると、読み込み直しになる)。
   // そのとき、開いていたテーマと、仕分けの途中経過を、元に戻せるよう、そのタブに覚えさせておく(古いものは、使わない)
   const RESUME_KEY = 'yokotoki_resume';
+  // 一覧で選んだカテゴリ(複数選択)を、そのタブに覚えさせる名前(ブラウザを閉じるまで。読み込み直しのあとも、絞り込みの範囲が戻る)
+  const CATEGORY_STORAGE_KEY = 'yokotoki_categories';
   const RESUME_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
   const $ = id => document.getElementById(id);
@@ -55,7 +57,10 @@
 
   // 一覧画面
   let themeSequence = [];            // 全カテゴリを横断した「カテゴリ順→テーマ順」の一覧(ブックマーク・履歴を含む)
-  let categoryList = [];             // カテゴリのプルダウン用一覧
+  let categoryList = [];             // カテゴリの一覧(並び順)
+  let categoryGroups = [];           // 選択欄に出す、科目ごとのまとまり(テーマが1つもないカテゴリは、含まない)
+  let visibleCategories = [];        // 選択欄に出しているカテゴリ(まとまりを、平らに並べたもの)
+  let selectedCategoryIds = new Set(); // 選んでいるカテゴリ。空 = すべて
   let currentListFilter = 'all';     // 'all' | 'bookmark' | 'memo' | 'free'
   let sortMode = 'none';             // 'none' | 'recommend'(おすすめ順) | 'accuracy'(正答率が低い順) | 'lastAnswered'(最終回答日が古い順) | 'attempts'(周回数が少ない順)
   let isPremiumUser = false;         // 有料テーマにロックアイコンを出すかの判定に使う
@@ -96,7 +101,7 @@
   let memoSaveChain = Promise.resolve(); // 保存を、順番に1つずつ行うための鎖
 
   // 問題画面での「次へ・ランダム」の対象範囲(一覧画面での絞り込みを、テーマを開いたときに引き継ぐ)
-  let activeThemeCategoryId = '';
+  let activeThemeCategoryIds = new Set();   // 空 = すべて
   let activeThemeBookmarkOnly = false;
   let activeThemeMemoOnly = false;
   let activeThemeFreeOnly = false;
@@ -380,23 +385,110 @@
     await buildThemeSequence();
     populateFilterSelectors();
     updateFreeFilterButton();
-    renderThemeList('');
+    renderThemeList();
   }
 
+  // 選んでいたカテゴリを、このタブから読み出す(壊れている・形がちがうときは、空)
+  function loadSavedCategorySelection() {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(CATEGORY_STORAGE_KEY) || '[]');
+      return Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];
+    } catch (e) { return []; }
+  }
+  function saveCategorySelection() {
+    try { sessionStorage.setItem(CATEGORY_STORAGE_KEY, JSON.stringify([...selectedCategoryIds])); } catch (e) { /* 覚えられなくても、絞り込みは、使える */ }
+  }
+
+  // カテゴリの選択欄を作る(科目ごとのまとまりで並べる。テーマが1つもないカテゴリは、出さない)
   function populateFilterSelectors() {
-    const catSel = $('filter-category-select');
-    catSel.innerHTML = '<option value="">すべてのカテゴリ</option>';
-    categoryList.forEach(c => {
-      const opt = document.createElement('option');
-      opt.value = c.id;
-      opt.textContent = c.name;
-      catSel.appendChild(opt);
+    const counts = {};
+    themeSequence.forEach(t => { counts[t.category_id] = (counts[t.category_id] || 0) + 1; });
+    categoryGroups = buildCategoryGroups(categoryList, counts);
+    visibleCategories = categoryGroups.flatMap(g => g.categories);
+    selectedCategoryIds = normalizeCategorySelection(loadSavedCategorySelection(), visibleCategories);
+    renderCategoryOptions();
+    updateCategoryUi();
+  }
+
+  function renderCategoryOptions() {
+    const box = $('category-options');
+    box.innerHTML = '';
+    categoryGroups.forEach(g => {
+      const section = makeEl('div', 'category-group-box');
+      const multi = g.categories.length >= 2;   // 2つ以上のカテゴリがあるまとまりだけ、「すべて選ぶ」を付ける
+      if (multi) {
+        const head = makeEl('label', 'category-option category-group-head');
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.dataset.group = String(g.key);
+        head.append(input, makeEl('span', '', `${g.name}(すべて)`));
+        section.appendChild(head);
+      }
+      const list = makeEl('div', 'category-option-list' + (multi ? ' indented' : ''));
+      g.categories.forEach(c => {
+        const label = makeEl('label', 'category-option');
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = c.id;
+        label.append(input, makeEl('span', 'category-option-name', c.name), makeEl('span', 'category-option-count', String(c.count)));
+        list.appendChild(label);
+      });
+      section.appendChild(list);
+      box.appendChild(section);
+    });
+  }
+
+  // チェックの状態・要約・「すべて解除」の有無を、いまの選択に合わせる
+  function updateCategoryUi() {
+    document.querySelectorAll('#category-options input[value]').forEach(i => { i.checked = selectedCategoryIds.has(i.value); });
+    categoryGroups.forEach(g => {
+      const input = document.querySelector(`#category-options input[data-group="${g.key}"]`);
+      if (!input) return;
+      const state = getGroupSelectionState(g, selectedCategoryIds);
+      input.checked = state === 'all';
+      input.indeterminate = state === 'some';
+    });
+    $('category-summary').textContent = 'カテゴリ: ' + summarizeCategorySelection(selectedCategoryIds, visibleCategories);
+    $('category-toggle').classList.toggle('active', selectedCategoryIds.size > 0);
+    $('category-clear-btn').disabled = selectedCategoryIds.size === 0;
+  }
+
+  function onCategorySelectionChanged() {
+    updateCategoryUi();
+    saveCategorySelection();
+    applyListFilter();
+  }
+
+  function setCategoryPanelOpen(open) {
+    $('category-panel').hidden = !open;
+    $('category-toggle').setAttribute('aria-expanded', String(open));
+  }
+
+  function setupCategoryFilter() {
+    $('category-toggle').addEventListener('click', () => setCategoryPanelOpen($('category-panel').hidden));
+    $('category-clear-btn').addEventListener('click', () => { selectedCategoryIds = new Set(); onCategorySelectionChanged(); });
+    $('category-options').addEventListener('change', e => {
+      const input = e.target;
+      if (input.dataset.group !== undefined) {
+        // まとまりのチェック: 全部選んでいれば、全部外す。それ以外(なし・一部)なら、全部選ぶ
+        const g = categoryGroups.find(x => String(x.key) === input.dataset.group);
+        if (!g) return;
+        const wasAll = getGroupSelectionState(g, selectedCategoryIds) === 'all';
+        g.categories.forEach(c => { if (wasAll) selectedCategoryIds.delete(c.id); else selectedCategoryIds.add(c.id); });
+      } else if (input.value) {
+        if (input.checked) selectedCategoryIds.add(input.value); else selectedCategoryIds.delete(input.value);
+      }
+      onCategorySelectionChanged();
+    });
+    // Escで閉じる(開くボタンにカーソルがあるときも、一覧の中にカーソルがあるときも。閉じたあと、開くボタンへ戻る)
+    document.querySelector('.category-filter').addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !$('category-panel').hidden) { setCategoryPanelOpen(false); $('category-toggle').focus(); }
     });
   }
 
   function applyListFilter() {
     updateFreeFilterButton();
-    renderThemeList($('filter-category-select').value);
+    renderThemeList();
   }
 
   // 「無料のみ」ボタン: 未購入で、無料のテーマと有料のテーマが混ざっているときだけ出す
@@ -412,9 +504,9 @@
   }
 
   // 一覧に出すテーマ(カテゴリ・ブックマーク/メモあり・検索の、絞り込みを、すべて満たすもの)
-  function getFilteredThemes(categoryId) {
+  function getFilteredThemes() {
     return themeSequence.filter(t => {
-      if (categoryId && t.category_id !== categoryId) return false;
+      if (!matchesCategorySelection(t.category_id, selectedCategoryIds)) return false;
       if (searchHits && !searchHits.has(t.id)) return false;
       if (currentListFilter === 'bookmark') return t.isBookmarked;
       if (currentListFilter === 'memo') return t.hasMemo;
@@ -428,10 +520,10 @@
     return { now: Date.now(), isPremium: isPremiumUser };
   }
 
-  function renderThemeList(categoryId) {
+  function renderThemeList() {
     const el = $('theme-list');
     el.innerHTML = '';
-    const filtered = getFilteredThemes(categoryId);
+    const filtered = getFilteredThemes();
     updateSearchStatus(filtered.length);
 
     if (!filtered.length) {
@@ -439,9 +531,9 @@
       return;
     }
 
-    // 「すべてのカテゴリ」で、かつ並べ替え中は、カテゴリの区切りを取り払い、
-    // 横断的な1つの順番で表示する(「次へ」の挙動と一致させるため)
-    const isCrossCategorySort = !categoryId && sortMode !== 'none';
+    // 並べ替え中で、「すべてのカテゴリ」または「2つ以上のカテゴリ」を選んでいるときは、カテゴリの区切りを取り払い、
+    // 横断的な1つの順番で表示する(「次へ」の挙動と一致させるため)。1つだけ選んでいるときは、そのカテゴリの中で並べ替える
+    const isCrossCategorySort = shouldMergeCategories(selectedCategoryIds.size, sortMode);
 
     if (isCrossCategorySort) {
       filtered.slice().sort(getThemeComparator(sortMode, comparatorContext())).forEach(t => el.appendChild(buildThemeLink(t)));
@@ -762,7 +854,7 @@
     updateModeBadges();
     updateShuffleToggleButton();
     // 一覧画面で絞り込んでいたカテゴリ・ブックマーク・検索・並び順を、次へ・ランダムの対象範囲として引き継ぐ
-    activeThemeCategoryId = $('filter-category-select').value;
+    activeThemeCategoryIds = new Set(selectedCategoryIds);
     activeThemeBookmarkOnly = currentListFilter === 'bookmark';
     activeThemeMemoOnly = currentListFilter === 'memo';
     activeThemeFreeOnly = currentListFilter === 'free';
@@ -788,7 +880,7 @@
   // skipSort: 並べ替えをしない(テーマ順のまま)
   function getActiveThemePool(skipSort) {
     const pool = themeSequence.filter(t => {
-      if (activeThemeCategoryId && t.category_id !== activeThemeCategoryId) return false;
+      if (!matchesCategorySelection(t.category_id, activeThemeCategoryIds)) return false;
       if (activeThemeBookmarkOnly && !t.isBookmarked) return false;
       if (activeThemeMemoOnly && !t.hasMemo) return false;
       if (activeThemeFreeOnly && !isPremiumUser && !t.isFreeTheme) return false;
@@ -1715,7 +1807,6 @@
   // ── 7. 起動 ─────────────────────────────────────
   function setupEventListeners() {
     $('back-to-list-btn').addEventListener('click', showListView);
-    $('filter-category-select').addEventListener('change', applyListFilter);
     $('theme-bookmark-btn').addEventListener('click', toggleCurrentThemeBookmark);
     $('reset-progress-btn').addEventListener('click', resetThemeProgress);
     $('next-theme-btn').addEventListener('click', goToNextTheme);
@@ -1800,6 +1891,7 @@
   $('lock-login-btn').addEventListener('click', startGoogleLogin);
   setupEventListeners();
   setupListFilters();
+  setupCategoryFilter();
   setupSearch();
   setupMemo();
   updateSortButtons();

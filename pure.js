@@ -93,6 +93,62 @@
     return () => 0;
   }
 
+  // ── カテゴリの絞り込み(複数選択) ──
+  // カテゴリの並び順番号(sort_order)の十の位で、科目に分ける。
+  //   0=憲法 / 1=行政法 / 2=民法 / 3=商法・会社法 / 4=基礎法学 / 5=基礎知識
+  // 新しいカテゴリは、この決まりで番号を付ける(例: 民法を4つに分けるなら 21〜24)。
+  const CATEGORY_GROUP_NAMES = { 0: '憲法', 1: '行政法', 2: '民法', 3: '商法・会社法', 4: '基礎法学', 5: '基礎知識' };
+
+  function getCategoryGroupKey(category) {
+    const n = Number(category && category.sort_order);
+    return category && category.sort_order !== null && category.sort_order !== undefined && Number.isFinite(n) ? Math.floor(n / 10) : -1;
+  }
+
+  // 選択欄に出す、科目ごとのまとまり。categories: 並び順(sort_order)に並んだカテゴリ / themeCountById: { カテゴリID: テーマ数 }
+  // 戻り値: [{ key, name, categories: [{ id, name, count }] }]。テーマが1つもないカテゴリは、出さない(消し忘れた空のカテゴリが、選択欄に出ないように)
+  function buildCategoryGroups(categories, themeCountById) {
+    const groups = [];
+    (categories || []).forEach(c => {
+      const count = (themeCountById && themeCountById[c.id]) || 0;
+      if (count <= 0) return;
+      const key = getCategoryGroupKey(c);
+      let g = groups.find(x => x.key === key);
+      if (!g) { g = { key, name: CATEGORY_GROUP_NAMES[key] || 'その他', categories: [] }; groups.push(g); }
+      g.categories.push({ id: c.id, name: c.name, count });
+    });
+    return groups;
+  }
+
+  // 選んでいるカテゴリ(Set)の要約。何も選んでいないときは「すべて」。categories: 並び順のカテゴリ(名前の順番を、カテゴリ順にそろえる)
+  function summarizeCategorySelection(selectedIds, categories) {
+    const names = (categories || []).filter(c => selectedIds.has(c.id)).map(c => c.name);
+    if (!names.length) return 'すべて';
+    return names.length === 1 ? names[0] : `${names[0]} ほか${names.length - 1}`;
+  }
+
+  // まとまりの選択状態: 'all'(全部) / 'some'(一部) / 'none'(なし)
+  function getGroupSelectionState(group, selectedIds) {
+    const n = group.categories.filter(c => selectedIds.has(c.id)).length;
+    return n === 0 ? 'none' : n === group.categories.length ? 'all' : 'some';
+  }
+
+  // カテゴリの絞り込みに合うか。何も選んでいないときは、すべて合う
+  function matchesCategorySelection(categoryId, selectedIds) {
+    return selectedIds.size === 0 || selectedIds.has(categoryId);
+  }
+
+  // 保存していた選択を、いま選べるカテゴリ(categories)だけに絞る(なくなったカテゴリが、残らないように)
+  function normalizeCategorySelection(ids, categories) {
+    const valid = new Set((categories || []).map(c => c.id));
+    return new Set([...(ids || [])].filter(id => valid.has(id)));
+  }
+
+  // 並べ替え中の一覧を、カテゴリの見出しなしの1つの順番にするか(「次へ」などの順番と、そろえるため)。
+  //   何も選んでいない(すべて)か、2つ以上選んでいるとき: する / 1つだけ選んでいるとき: しない / 並べ替えなし: しない
+  function shouldMergeCategories(selectedCount, sortMode) {
+    return sortMode !== 'none' && selectedCount !== 1;
+  }
+
   // 「7/1に回答」のような、短い表示形式に整形する(未挑戦はnull)
   function formatLastAnsweredAt(isoString) {
     if (!isoString) return '未挑戦';
