@@ -352,7 +352,11 @@
   .redeem-form button { padding: 10px 16px; border-radius: 8px; border: none; background: var(--primary-light); color: #fff; font-size: 13px; cursor: pointer; }
   .redeem-message { font-size: 13px; margin-top: 12px; }
   .auth-area { margin-bottom: 16px; }
-  .auth-status { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 10px; margin: 0; }
+  .auth-status { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; }
+  .auth-who { background: none; border: none; color: var(--muted); font-size: 13px; padding: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .auth-who.plain { text-decoration: none; cursor: default; }
+  .auth-email { flex: 1 1 100%; font-size: 12px; color: var(--text); word-break: break-all; }
+  .auth-email[hidden] { display: none; }
   .auth-link-btn { background: none; border: none; color: var(--primary); font-size: 13px; text-decoration: underline; cursor: pointer; padding: 0; }
   .google-login-btn {
     display: inline-flex;

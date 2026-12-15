@@ -217,11 +217,35 @@
     return { questions: ordered.concat(added), sorted: new Set(r.sorted.filter(id => byId.has(id))) };
   }
 
+  let authEmailShown = false; // ログイン中の表示で、メールアドレスを、画面に出しているか(トークンの自動確認などで描き直しても、そのまま)
   function renderAuthArea(user) {
     const el = $('auth-area');
     if (user) {
-      el.innerHTML = `<p class="auth-status">✓ ログイン中 <button class="auth-link-btn" id="logout-btn">ログアウト</button></p>`;
+      el.innerHTML = `<p class="auth-status"><button type="button" class="auth-who" id="auth-who" aria-expanded="false">✓ ログイン中</button> <button class="auth-link-btn" id="logout-btn">ログアウト</button></p>`;
+      // どのアカウントでログインしているか: マウスを乗せると表示(title)。タップ・クリックで、画面にも出せる(スマホは、マウスを乗せられないため)
+      // メールアドレスは、textContentで入れる(HTMLとして解釈させない)。画面に出しっぱなしにはしない(スクリーンショットで、写り込まないように)
+      const email = user.email || '';
+      const who = $('auth-who');
+      if (email) {
+        who.title = email;
+        const emailEl = document.createElement('span');
+        emailEl.className = 'auth-email';
+        emailEl.id = 'auth-email';
+        emailEl.textContent = email;
+        emailEl.hidden = !authEmailShown;
+        who.setAttribute('aria-expanded', String(authEmailShown));
+        $('logout-btn').parentNode.appendChild(emailEl);
+        who.addEventListener('click', () => {
+          authEmailShown = !authEmailShown;
+          emailEl.hidden = !authEmailShown;
+          who.setAttribute('aria-expanded', String(authEmailShown));
+        });
+      } else {
+        who.disabled = true;
+        who.classList.add('plain');
+      }
       $('logout-btn').addEventListener('click', async () => {
+        authEmailShown = false;
         await supabaseClient.auth.signOut();
       });
     } else {
