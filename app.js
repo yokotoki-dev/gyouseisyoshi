@@ -88,6 +88,7 @@
   let memoThemeId = null;            // いま、メモを表示しているテーマ(null = メモを出していない)
   let memoSaved = '';                // サーバーに保存されている(または、読み込んだ)内容
   let memoValue = '';                // いまの内容(入力中のものを含む)
+  let tipOpen = false;               // テーマのポイントを開いているか(テーマを移ると、閉じる)
   let memoOpen = false;              // メモ欄を開いているか(画面を移ると、閉じる)
   let memoFocused = false;           // メモの入力欄に、カーソルがあるか
   let memoBlurTimer = null;          // カーソルが外れてから、画面下のバーを出すまでの、ごく短い待ち(下の説明を参照)
@@ -989,6 +990,7 @@
     // 前のテーマのメモは、保存してから切り替える(通信を待つ間に、前回の表示が一瞬残らないよう、真っ先にリセットする)
     flushMemo();
     hideMemo();
+    hideTip();
     hideBucketBar();
     currentBuckets = [];
     $('buckets').innerHTML = '';
@@ -1018,6 +1020,7 @@
       { data: buckets },
       { data: questions },
       memoResult,
+      tipResult,
       isPremium
     ] = await Promise.all([
       supabaseClient.from('themes').select('*, categories(is_free, name)').eq('id', themeId).single(),
@@ -1026,6 +1029,8 @@
       user
         ? supabaseClient.from('user_theme_notes').select('body').eq('user_id', user.id).eq('theme_id', themeId).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
+      // テーマのポイント(ないテーマは、行がない)。有料のテーマの分は、読める人にだけ返る(DB側のRLS)
+      supabaseClient.from('theme_tips').select('body').eq('theme_id', themeId).maybeSingle(),
       fetchPremiumStatus(user)
     ]);
     // 待っている間に別のテーマへ切り替わっていたら、この結果は使わずに中断する
@@ -1058,6 +1063,7 @@
     hideLockScreen();
     updateThemeDate(theme);
     showMemo(themeId, user, memoResult);
+    showTip(tipResult);
     updateReportLink(`${theme.categories?.name || ''} › ${theme.title}`, themeId);
 
     if (isViewMode) {
@@ -1173,6 +1179,32 @@
     if (memoLoadFailed) console.error('メモ取得エラー:', result.error);
     $('memo').hidden = false;
     renderMemo();
+  }
+
+  // ── テーマのポイント ──
+  function hideTip() {
+    tipOpen = false;
+    $('tip').hidden = true;
+    $('tip-toggle').setAttribute('aria-expanded', 'false');
+    $('tip-body').hidden = true;
+    $('tip-body').innerHTML = '';
+  }
+  // ポイントがあるテーマだけ、ボタンを出す。取得に失敗したとき(通信エラー・まだ表がない)も、ボタンは出さない(学習の邪魔をしない)
+  function showTip(result) {
+    hideTip();
+    if (result && result.error) { console.warn('ポイントの取得に失敗:', result.error); return; }
+    const paragraphs = splitTipParagraphs(result && result.data ? result.data.body : '');
+    if (!paragraphs.length) return;
+    // 文字は、textContentで入れる(HTMLとして解釈させない)
+    paragraphs.forEach(text => $('tip-body').appendChild(makeEl('p', '', text)));
+    $('tip').hidden = false;
+  }
+  function setupTip() {
+    $('tip-toggle').addEventListener('click', () => {
+      tipOpen = !tipOpen;
+      $('tip-toggle').setAttribute('aria-expanded', String(tipOpen));
+      $('tip-body').hidden = !tipOpen;
+    });
   }
 
   // 閲覧の表示を、作り直す(URLを、リンクにする。文字は、textContentで入れるので、記号が入っても安全)
@@ -1921,6 +1953,7 @@
   setupCategoryFilter();
   setupSearch();
   setupMemo();
+  setupTip();
   updateSortButtons();
   updateModeBadges();
   updateShuffleToggleButton();

@@ -160,6 +160,12 @@
   }
 
   // 「7/1に回答」のような、短い表示形式に整形する(未挑戦はnull)
+  // テーマのポイント(文章)を、段落に分ける: 改行ごとに1段落。空の行・前後の空白は、捨てる。文字は、そのまま(記号やHTMLらしい文字も、加工しない)
+  function splitTipParagraphs(text) {
+    if (typeof text !== 'string') return [];
+    return text.split(/\r\n|\r|\n/).map(line => line.trim()).filter(line => line.length > 0);
+  }
+
   function formatLastAnsweredAt(isoString) {
     if (!isoString) return '未挑戦';
     const d = new Date(isoString);
