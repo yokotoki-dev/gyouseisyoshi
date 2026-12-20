@@ -166,6 +166,20 @@
     return text.split(/\r\n|\r|\n/).map(line => line.trim()).filter(line => line.length > 0);
   }
 
+  // ポイントの1行を、「ふつうの文字」と「太字」に分ける: **で囲んだ部分が、太字。
+  //   閉じていない**(奇数個)は、太字にせず、そのまま文字として残す。空の太字(****)は、捨てる。結果の文字を、足し合わせると、元の行から、囲みの記号(**)を除いたものになる
+  function splitTipBold(line) {
+    if (typeof line !== 'string' || !line) return [];
+    const parts = line.split('**');
+    if (parts.length % 2 === 0) {   // **が奇数個: 最後の**は、閉じていないので、文字のまま戻す
+      const last = parts.pop();
+      parts[parts.length - 1] += '**' + last;
+    }
+    const out = [];
+    parts.forEach((text, i) => { if (text) out.push({ text, bold: i % 2 === 1 }); });
+    return out;
+  }
+
   function formatLastAnsweredAt(isoString) {
     if (!isoString) return '未挑戦';
     const d = new Date(isoString);

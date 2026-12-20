@@ -69,13 +69,14 @@
   /* テーマのポイント(メモと同じ、開け閉めの作り。カードの下に置く) */
   .tip { margin: 20px 0 0; }
   .tip[hidden] { display: none; }
-  .tip-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; }
+  .tip-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); text-align: left; cursor: pointer; }
   .tip-toggle-arrow { margin-left: auto; color: var(--muted); transition: transform .15s; }
   .tip-toggle[aria-expanded="true"] .tip-toggle-arrow { transform: rotate(180deg); }
   .tip-body { margin-top: 8px; padding: 12px 14px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; font-size: 14px; line-height: 1.8; }
   .tip-body[hidden] { display: none; }
   .tip-body p { margin: 0 0 10px; }
   .tip-body p:last-child { margin-bottom: 0; }
+  .tip-body strong { font-weight: 700; }
   .memo { margin: 0 0 16px; }
   .memo-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; }
   .memo-toggle-arrow { margin-left: auto; color: var(--muted); transition: transform .15s; }

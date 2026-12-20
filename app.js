@@ -1196,7 +1196,14 @@
     const paragraphs = splitTipParagraphs(result && result.data ? result.data.body : '');
     if (!paragraphs.length) return;
     // 文字は、textContentで入れる(HTMLとして解釈させない)
-    paragraphs.forEach(text => $('tip-body').appendChild(makeEl('p', '', text)));
+    // **で囲んだ部分は、太字(<strong>)。どちらも、文字としてだけ入れる
+    paragraphs.forEach(line => {
+      const p = makeEl('p', '', '');
+      splitTipBold(line).forEach(seg => {
+        if (seg.bold) p.appendChild(makeEl('strong', '', seg.text)); else p.appendChild(document.createTextNode(seg.text));
+      });
+      $('tip-body').appendChild(p);
+    });
     $('tip').hidden = false;
   }
   function setupTip() {
