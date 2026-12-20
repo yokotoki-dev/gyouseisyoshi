@@ -1512,6 +1512,7 @@
     // 同じバケツをもう一度タップしたら、選択をキャンセルする
     if (selectedBucketId === bucketId) {
       clearBucketSelection();
+      closeIncorrectBubble();
       return;
     }
 
@@ -1644,6 +1645,7 @@
     // 同じカードをもう一度タップしたら、選択をキャンセルする
     if (selectedQuestionId === questionId) {
       clearCardSelection();
+      closeIncorrectBubble();
       return;
     }
 
@@ -1729,6 +1731,12 @@
   }
 
   // 吹き出し・強調表示を、DOM要素ごと、確実に消す
+  // 選択を外したときは、「違います」の解説だけ閉じる(今の選択で間違えた、という一時的な知らせのため)。
+  // 正解の解説は、仕分け済みのカードに付いた学習内容なので、残す
+  function closeIncorrectBubble() {
+    document.querySelectorAll('.explanation-bubble-wrap.incorrect').forEach(el => el.remove());
+  }
+
   function closeExplanationBubble() {
     document.querySelectorAll('.explanation-bubble-wrap').forEach(el => el.remove());
     document.querySelectorAll('.card.sorted.highlighted').forEach(el => el.classList.remove('highlighted'));
