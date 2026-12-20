@@ -1814,6 +1814,8 @@
   async function handleAnswer(selectedId, bucketId) {
     const result = judgeAnswer(currentQuestions, sortedIds, selectedId, bucketId);
     if (!result) return;
+    // バケツを先に選んでいた(バケツ→カード)か。カードを先に選んでいた(カード→バケツ)ときは、バケツは選択されていない
+    const bucketFirst = !!selectedBucketId;
     const { question, isCorrect, incorrectMessage } = result;
     const questionId = question.id; // 同じ文言のカードの入れ替えがあると、選んだカードとは別のID
     const themeId = currentThemeId; // ログ保存を待つ間に、別のテーマへ移っても、解答したテーマで記録する
@@ -1846,10 +1848,15 @@
       // 吹き出しの表示は、renderDeck()の後に、あらためて行う
       const cardEl = document.querySelector(`.card[data-question-id="${questionId}"]`);
       if (cardEl) {
-        // まだ正しい判断ができていないため、カードの選択(青い枠)を、そのまま維持する
-        selectedQuestionId = questionId;
-        selectedCardEl = cardEl;
-        cardEl.classList.add('selected');
+        // 選択は、カードかバケツの「どちらか1つだけ」にする。どちらも選択中だと、次にどこを押しても判定になってしまい、
+        // 選択を外す操作ができなくなる(特に、画面に余白のないスマホで)。
+        //   カード→バケツ: まだ正しい判断ができていないため、カードの選択(青い枠)を、そのまま維持する(別のバケツを押せば、判定)
+        //   バケツ→カード: バケツの選択だけを残す(続けて他のカードを、そのバケツに入れられる)。カードは、選択しない
+        if (!bucketFirst) {
+          selectedQuestionId = questionId;
+          selectedCardEl = cardEl;
+          cardEl.classList.add('selected');
+        }
         showIncorrectExplanation(cardEl, incorrectMessage);
       }
     }
