@@ -1228,16 +1228,32 @@
       view.textContent = memoLoadFailed ? '' : 'まだメモはありません。';
       return;
     }
-    splitMemoLinks(memoValue).forEach(part => {
-      if (part.type === 'text') {
-        view.appendChild(document.createTextNode(part.value));
-      } else {
-        const a = makeEl('a', '', part.value);
-        a.href = part.href;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        view.appendChild(a);
-      }
+    // 1行ずつ、**で囲んだ部分を強調(<strong>)にする。URLは、強調の中でも、外でも、リンクになる
+    const appendParts = (host, text) => {
+      splitMemoLinks(text).forEach(part => {
+        if (part.type === 'text') {
+          host.appendChild(document.createTextNode(part.value));
+        } else {
+          const a = makeEl('a', '', part.value);
+          a.href = part.href;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          host.appendChild(a);
+        }
+      });
+    };
+    const lines = memoValue.split('\n');
+    lines.forEach((line, i) => {
+      splitTipBold(line).forEach(seg => {
+        if (seg.bold) {
+          const strong = makeEl('strong');
+          appendParts(strong, seg.text);
+          view.appendChild(strong);
+        } else {
+          appendParts(view, seg.text);
+        }
+      });
+      if (i < lines.length - 1) view.appendChild(document.createTextNode('\n'));
     });
   }
 
@@ -1264,6 +1280,19 @@
 
   function updateMemoCount() {
     $('memo-count').textContent = `${[...$('memo-textarea').value].length} / 5000`;
+  }
+
+  // 「強調」ボタン: 入力欄で選んだ文字を、**で囲む(すでに囲んであれば、外す)
+  const MEMO_MAX_CHARS = 5000;
+  function emphasizeMemoSelection() {
+    const ta = $('memo-textarea');
+    const result = toggleMemoEmphasis(ta.value, ta.selectionStart, ta.selectionEnd);
+    if (!result) { setMemoStatus('強調したい文字を、先に選んでください'); ta.focus(); return; }
+    if ([...result.text].length > MEMO_MAX_CHARS) { setMemoStatus('文字数の上限(' + MEMO_MAX_CHARS + '文字)を超えるため、強調できません', true); ta.focus(); return; }
+    ta.value = result.text;
+    ta.focus();
+    ta.setSelectionRange(result.start, result.end);
+    ta.dispatchEvent(new Event('input'));   // 文字数・保存の予約は、入力したときと同じ処理に任せる
   }
 
   function startMemoEdit() {
@@ -1379,6 +1408,9 @@
       if (!memoValue && !e.target.closest('a')) startMemoEdit(); // 空のメモは、欄そのものを押しても、書き始められる
     });
     $('memo-done-btn').addEventListener('click', finishMemoEdit);
+    // ボタンを押しても、入力欄のカーソル(選んだ範囲)が外れないようにする(スマホで、キーボードが閉じるのも防ぐ)
+    $('memo-emphasis-btn').addEventListener('mousedown', e => e.preventDefault());
+    $('memo-emphasis-btn').addEventListener('click', emphasizeMemoSelection);
     $('memo-retry-btn').addEventListener('click', () => { if (!memoLoadFailed) flushMemo(); });
     const ta = $('memo-textarea');
     ta.addEventListener('input', () => {

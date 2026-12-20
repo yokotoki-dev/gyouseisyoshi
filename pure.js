@@ -166,7 +166,7 @@
     return text.split(/\r\n|\r|\n/).map(line => line.trim()).filter(line => line.length > 0);
   }
 
-  // ポイントの1行を、「ふつうの文字」と「太字」に分ける: **で囲んだ部分が、太字。
+  // ポイント・メモの1行を、「ふつうの文字」と「太字(強調)」に分ける: **で囲んだ部分が、太字。
   //   閉じていない**(奇数個)は、太字にせず、そのまま文字として残す。空の太字(****)は、捨てる。結果の文字を、足し合わせると、元の行から、囲みの記号(**)を除いたものになる
   function splitTipBold(line) {
     if (typeof line !== 'string' || !line) return [];
@@ -178,6 +178,39 @@
     const out = [];
     parts.forEach((text, i) => { if (text) out.push({ text, bold: i % 2 === 1 }); });
     return out;
+  }
+
+  // メモの「強調」ボタン: 選んだ範囲を、**で囲む。すでに囲んであれば、外す(押すたびに、入れ替わる)。
+  //   戻り値: { text, start, end } = 新しい全文と、選び直す範囲。選んだ文字がない(空・空白だけ)ときは null
+  //   複数行を選んだときは、行ごとに囲む(表示は、1行ずつ強調を見るため)。行頭・行末の空白は、囲みの外に出す。
+  //   選んだ範囲の中に、すでに**があるときは、いったん取り除いて、囲み直す(**の数が、ずれないように)
+  function toggleMemoEmphasis(text, start, end) {
+    const src = String(text == null ? '' : text);
+    if (!Number.isInteger(start) || !Number.isInteger(end)) return null;
+    start = Math.max(0, Math.min(start, src.length));
+    end = Math.max(0, Math.min(end, src.length));
+    if (start > end) { const t = start; start = end; end = t; }
+    if (start === end) return null;
+    const sel = src.slice(start, end);
+    if (!sel.trim()) return null;
+    // 囲みの中身だけを選んでいる(すぐ外側に**がある)→ 外側の**を外す
+    if (start >= 2 && !sel.includes('**') && src.slice(start - 2, start) === '**' && src.slice(end, end + 2) === '**') {
+      return { text: src.slice(0, start - 2) + sel + src.slice(end + 2), start: start - 2, end: end - 2 };
+    }
+    const lines = sel.split('\n');
+    const isWrapped = l => { const t = l.trim(); return t.length > 4 && t.startsWith('**') && t.endsWith('**') && !t.slice(2, -2).includes('**'); };
+    const allWrapped = lines.filter(l => l.trim()).every(isWrapped);   // 選んだ行が、すべて囲んである → 外す
+    const out = lines.map(l => {
+      const t = l.trim();
+      if (!t) return l;
+      const lead = l.slice(0, l.indexOf(t));
+      const trail = l.slice(lead.length + t.length);
+      if (allWrapped) return lead + t.slice(2, -2) + trail;
+      const core = t.split('**').join('');
+      return core ? lead + '**' + core + '**' + trail : lead + trail;
+    });
+    const joined = out.join('\n');
+    return { text: src.slice(0, start) + joined + src.slice(end), start, end: start + joined.length };
   }
 
   function formatLastAnsweredAt(isoString) {
