@@ -532,15 +532,17 @@
   }
 
   // 一覧に出すテーマ(カテゴリ・ブックマーク/メモあり・検索の、絞り込みを、すべて満たすもの)
+  //   withSearch=false のときは、検索の絞り込みだけ、はずして数える(「検索の対象になりうるテーマ」を、知るため)
+  function matchesListFilters(t, withSearch) {
+    if (!matchesCategorySelection(t.category_id, selectedCategoryIds)) return false;
+    if (withSearch && searchHits && !searchHits.has(t.id)) return false;
+    if (currentListFilter === 'bookmark') return t.isBookmarked;
+    if (currentListFilter === 'memo') return t.hasMemo;
+    if (currentListFilter === 'free') return t.isFreeTheme;
+    return true;
+  }
   function getFilteredThemes() {
-    return themeSequence.filter(t => {
-      if (!matchesCategorySelection(t.category_id, selectedCategoryIds)) return false;
-      if (searchHits && !searchHits.has(t.id)) return false;
-      if (currentListFilter === 'bookmark') return t.isBookmarked;
-      if (currentListFilter === 'memo') return t.hasMemo;
-      if (currentListFilter === 'free') return t.isFreeTheme;
-      return true;
-    });
+    return themeSequence.filter(t => matchesListFilters(t, true));
   }
 
   // 並べ替えの比較関数に渡す、いまの状態(おすすめ順だけが使う: 今の時刻と、購入済みか)
@@ -678,8 +680,10 @@
     let text = searchMessage;
     if (!text && searchHits) {
       text = `「${searchKeywords.join(' ')}」: ${visibleCount}件のテーマがヒット`;
-      // 未購入の人には、有料のカード・解説・ポイントは、DBの権限で見えない(ヒットしないのは、そのため)
-      if (!isPremiumUser) text += '\n有料テーマのカード・解説・ポイントの本文は、購入後に検索できます。';
+      // 未購入の人には、有料のカード・解説・ポイントは、DBの権限で見えない(ヒットしないのは、そのため)。
+      // 案内は、いま絞り込んでいる範囲(カテゴリ・ブックマークなど)に、鍵の付いたテーマがあるときだけ出す
+      // (有料テーマが1つも無い・購入済み・「無料のみ」のときに出すと、事実と違う案内になる)
+      if (!isPremiumUser && themeSequence.some(t => isLockedTheme(t, false) && matchesListFilters(t, false))) text += '\n有料テーマのカード・解説・ポイントの本文は、購入後に検索できます。';
     }
     el.textContent = text;
     el.hidden = !text;
