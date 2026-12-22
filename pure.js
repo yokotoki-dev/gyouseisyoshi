@@ -160,10 +160,20 @@
   }
 
   // 「7/1に回答」のような、短い表示形式に整形する(未挑戦はnull)
-  // テーマのポイント(文章)を、段落に分ける: 改行ごとに1段落。空の行・前後の空白は、捨てる。文字は、そのまま(記号やHTMLらしい文字も、加工しない)
+  // テーマのポイント(文章)を、段落に分ける。戻り値は「段落の配列」で、1段落は「行の配列」。
+  //   改行1つ = 同じ段落の中の、次の行(行間を詰めて表示する)/ 空行 = 段落の区切り(間をあけて表示する)
+  //   空行が続いても、区切りは1つ。前後の空白・先頭と末尾の空行は、捨てる。文字は、そのまま(記号やHTMLらしい文字も、加工しない)
   function splitTipParagraphs(text) {
     if (typeof text !== 'string') return [];
-    return text.split(/\r\n|\r|\n/).map(line => line.trim()).filter(line => line.length > 0);
+    const paragraphs = [];
+    let lines = [];
+    text.split(/\r\n|\r|\n/).forEach(raw => {
+      const line = raw.trim();
+      if (line) { lines.push(line); return; }
+      if (lines.length) { paragraphs.push(lines); lines = []; }
+    });
+    if (lines.length) paragraphs.push(lines);
+    return paragraphs;
   }
 
   // ポイント・メモの1行を、「ふつうの文字」と「太字(強調)」に分ける: **で囲んだ部分が、太字。

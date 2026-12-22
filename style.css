@@ -74,7 +74,7 @@
   .tip-toggle[aria-expanded="true"] .tip-toggle-arrow { transform: rotate(180deg); }
   .tip-body { margin-top: 8px; padding: 12px 14px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; font-size: 14px; line-height: 1.8; }
   .tip-body[hidden] { display: none; }
-  .tip-body p { margin: 0 0 10px; }
+  .tip-body p { margin: 0 0 14px; }   /* 段落の間(空行)。段落の中の改行は、行間のまま詰める */
   .tip-body p:last-child { margin-bottom: 0; }
   .tip-body strong, .memo-view strong { font-weight: 700; background: linear-gradient(transparent 58%, #ffe08a 58%); }  /* 蛍光ペン風の下線 */
   .memo { margin: 0 0 16px; }

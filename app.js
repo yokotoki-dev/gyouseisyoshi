@@ -1197,10 +1197,14 @@
     if (!paragraphs.length) return;
     // 文字は、textContentで入れる(HTMLとして解釈させない)
     // **で囲んだ部分は、太字(<strong>)。どちらも、文字としてだけ入れる
-    paragraphs.forEach(line => {
+    // 改行1つ = 同じ段落の中の改行(<br>)/ 空行 = 次の段落(<p>)。段落の間だけ、間をあける
+    paragraphs.forEach(lines => {
       const p = makeEl('p', '', '');
-      splitTipBold(line).forEach(seg => {
-        if (seg.bold) p.appendChild(makeEl('strong', '', seg.text)); else p.appendChild(document.createTextNode(seg.text));
+      lines.forEach((line, i) => {
+        if (i > 0) p.appendChild(document.createElement('br'));
+        splitTipBold(line).forEach(seg => {
+          if (seg.bold) p.appendChild(makeEl('strong', '', seg.text)); else p.appendChild(document.createTextNode(seg.text));
+        });
       });
       $('tip-body').appendChild(p);
     });
