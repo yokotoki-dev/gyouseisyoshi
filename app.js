@@ -678,8 +678,8 @@
     let text = searchMessage;
     if (!text && searchHits) {
       text = `「${searchKeywords.join(' ')}」: ${visibleCount}件のテーマがヒット`;
-      // 未購入の人には、有料のカード・解説は、DBの権限で見えない(ヒットしないのは、そのため)
-      if (!isPremiumUser) text += '\n有料テーマのカード・解説の本文は、購入後に検索できます。';
+      // 未購入の人には、有料のカード・解説・ポイントは、DBの権限で見えない(ヒットしないのは、そのため)
+      if (!isPremiumUser) text += '\n有料テーマのカード・解説・ポイントの本文は、購入後に検索できます。';
     }
     el.textContent = text;
     el.hidden = !text;

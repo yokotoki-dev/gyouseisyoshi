@@ -322,6 +322,7 @@
     if (hit.bucket_hits) parts.push(`バケツ${hit.bucket_hits}`);
     if (hit.card_hits) parts.push(`カード${hit.card_hits}`);
     if (hit.explanation_hits) parts.push(`解説${hit.explanation_hits}`);
+    if (hit.tip_hit) parts.push('ポイント');
     if (hit.memo_hit) parts.push('メモ');
     return parts.length ? 'ヒット: ' + parts.join('・') : '';
   }
