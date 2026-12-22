@@ -1193,18 +1193,43 @@
   function showTip(result) {
     hideTip();
     if (result && result.error) { console.warn('ポイントの取得に失敗:', result.error); return; }
-    const paragraphs = splitTipParagraphs(result && result.data ? result.data.body : '');
-    if (!paragraphs.length) return;
+    const blocks = parseTipBlocks(result && result.data ? result.data.body : '');
+    if (!blocks.length) return;
     // 文字は、textContentで入れる(HTMLとして解釈させない)
     // **で囲んだ部分は、太字(<strong>)。どちらも、文字としてだけ入れる
-    // 改行1つ = 同じ段落の中の改行(<br>)/ 空行 = 次の段落(<p>)。段落の間だけ、間をあける
-    paragraphs.forEach(lines => {
-      const p = makeEl('p', '', '');
-      lines.forEach((line, i) => {
-        if (i > 0) p.appendChild(document.createElement('br'));
-        splitTipBold(line).forEach(seg => {
-          if (seg.bold) p.appendChild(makeEl('strong', '', seg.text)); else p.appendChild(document.createTextNode(seg.text));
+    const appendBold = (host, line) => {
+      splitTipBold(line).forEach(seg => {
+        if (seg.bold) host.appendChild(makeEl('strong', '', seg.text)); else host.appendChild(document.createTextNode(seg.text));
+      });
+    };
+    blocks.forEach(block => {
+      if (block.type === 'table') {
+        // 表: 1行目が見出し。幅が足りない表(4列以上)は、表だけ横にスクロールする
+        const wrap = makeEl('div', 'tip-table-wrap', '');
+        const table = makeEl('table', 'tip-table', '');
+        const cols = block.rows[0].length;
+        if (cols >= 4) table.style.minWidth = (cols * 7) + 'em';
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+        block.rows.forEach((cells, r) => {
+          const tr = document.createElement('tr');
+          cells.forEach(cell => {
+            const td = document.createElement(r === 0 ? 'th' : 'td');
+            appendBold(td, cell);
+            tr.appendChild(td);
+          });
+          (r === 0 ? thead : tbody).appendChild(tr);
         });
+        table.appendChild(thead); table.appendChild(tbody);
+        wrap.appendChild(table);
+        $('tip-body').appendChild(wrap);
+        return;
+      }
+      // 段落: 改行1つ = 同じ段落の中の改行(<br>)/ 空行 = 次の段落(<p>)。段落の間だけ、間をあける
+      const p = makeEl('p', '', '');
+      block.lines.forEach((line, i) => {
+        if (i > 0) p.appendChild(document.createElement('br'));
+        appendBold(p, line);
       });
       $('tip-body').appendChild(p);
     });

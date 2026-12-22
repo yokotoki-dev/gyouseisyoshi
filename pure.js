@@ -160,20 +160,44 @@
   }
 
   // 「7/1に回答」のような、短い表示形式に整形する(未挑戦はnull)
-  // テーマのポイント(文章)を、段落に分ける。戻り値は「段落の配列」で、1段落は「行の配列」。
-  //   改行1つ = 同じ段落の中の、次の行(行間を詰めて表示する)/ 空行 = 段落の区切り(間をあけて表示する)
-  //   空行が続いても、区切りは1つ。前後の空白・先頭と末尾の空行は、捨てる。文字は、そのまま(記号やHTMLらしい文字も、加工しない)
-  function splitTipParagraphs(text) {
+  // テーマのポイント(文章)を、ブロックに分ける。戻り値は、次のどちらかの配列:
+  //   { type: 'p', lines: [行, …] }         … 段落。改行1つ = 同じ段落の次の行(行間を詰める)/ 空行 = 段落の区切り(間をあける)
+  //   { type: 'table', rows: [[セル, …], …] } … 表。rows[0]が見出し行。列の数は、いちばん多い行にそろえる(足りない分は、空のセル)
+  // 表の書き方: 「|」で始まる行が連続している部分が、1つの表。「|訴え|傷の重さ|」のように、列を「|」で区切る(行末の「|」は、省略してもよい)。
+  //   Markdown風の区切りの行(|---|---|)や、空のセルだけの行は、読み飛ばす。表の行が1行だけのときは、表にせず、ふつうの文字として出す。
+  //   表の前後に空行がなくても、表と文章は、分けて扱う。空行で、表は終わる。
+  // 前後の空白は捨てる。文字は、そのまま(記号やHTMLらしい文字も、加工しない)
+  function parseTipBlocks(text) {
     if (typeof text !== 'string') return [];
-    const paragraphs = [];
-    let lines = [];
+    const blocks = [];
+    let lines = [];      // 作りかけの段落
+    let tableLines = []; // 作りかけの表(「|」で始まる行)
+    const flushParagraph = () => { if (lines.length) { blocks.push({ type: 'p', lines }); lines = []; } };
+    const flushTable = () => {
+      if (!tableLines.length) return;
+      const raw = tableLines; tableLines = [];
+      const rows = [];
+      raw.forEach(line => {
+        let inner = line.slice(1);
+        if (inner.endsWith('|')) inner = inner.slice(0, -1);
+        const cells = inner.split('|').map(c => c.trim());
+        if (cells.every(c => /^:?-{2,}:?$/.test(c))) return;   // 区切りの行(|---|---|)
+        if (cells.every(c => c === '')) return;                  // 空のセルだけの行
+        rows.push(cells);
+      });
+      if (rows.length < 2) { blocks.push({ type: 'p', lines: raw }); return; }   // 1行だけでは、表にしない
+      const cols = Math.max(...rows.map(r => r.length));
+      blocks.push({ type: 'table', rows: rows.map(r => r.concat(Array(cols - r.length).fill(''))) });
+    };
     text.split(/\r\n|\r|\n/).forEach(raw => {
       const line = raw.trim();
-      if (line) { lines.push(line); return; }
-      if (lines.length) { paragraphs.push(lines); lines = []; }
+      if (!line) { flushParagraph(); flushTable(); return; }
+      if (line.startsWith('|')) { flushParagraph(); tableLines.push(line); return; }
+      flushTable();
+      lines.push(line);
     });
-    if (lines.length) paragraphs.push(lines);
-    return paragraphs;
+    flushParagraph(); flushTable();
+    return blocks;
   }
 
   // ポイント・メモの1行を、「ふつうの文字」と「太字(強調)」に分ける: **で囲んだ部分が、太字。
