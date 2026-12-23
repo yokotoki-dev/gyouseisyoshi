@@ -175,18 +175,23 @@
   .footer-link a { color: var(--muted); }
   .list-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
   .list-secondary-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-  .sort-toggle-group { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-  .sort-toggle-btn {
-    background: none;
-    border: none;
-    color: var(--primary);
-    font-size: 12px;
-    text-decoration: underline;
-    cursor: pointer;
-    padding: 0;
-  }
-  .sort-toggle-btn.active { color: var(--primary-light); font-weight: 600; }
-  .sort-toggle-btn { text-align: left; }
+  /* 並べ替え: カテゴリの選択欄と同じ作りの、選択欄 */
+  .sort-filter { margin-bottom: 10px; }
+  .sort-select { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 15px; color: var(--ink); text-align: left; cursor: pointer; box-sizing: border-box; }
+  .sort-select b { color: var(--muted); font-weight: 500; font-size: 13px; white-space: nowrap; }
+  .sort-select span:nth-of-type(1) { min-width: 0; }
+  .sort-select-arrow { margin-left: auto; color: var(--muted); transition: transform .15s; }
+  .sort-select[aria-expanded="true"] .sort-select-arrow { transform: rotate(180deg); }
+  .sort-select[aria-expanded="true"] { border-color: var(--primary-light); }
+  .sort-panel { margin-top: 6px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .sort-panel[hidden], .sort-opt[hidden] { display: none; }
+  .sort-opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 14px; background: transparent; border: 0; border-top: 1px solid var(--border); font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; }
+  .sort-opt:first-child { border-top: 0; }
+  .sort-opt small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 1px; font-weight: 400; }
+  .sort-ck { width: 16px; flex: none; color: var(--primary); font-weight: 800; }
+  .sort-opt.active { background: var(--review-bg); font-weight: 700; color: var(--primary); }
+  /* モード切替・バケツシャッフル: 並べ替えとは別の、小さな札 */
+  .list-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
   .practice-top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
   .back-link {
     background: none;
@@ -498,7 +503,7 @@
 
   /* ── 学習の記録 ── */
   /* hidden属性が、display指定に負けないように(下の部品は、display を指定しているため) */
-  .record-entry[hidden], .focus-row[hidden], .focus-done[hidden], .record-share-status[hidden], #sort-mastery-btn[hidden] { display: none; }
+  .record-entry[hidden], .focus-row[hidden], .focus-done[hidden], .record-share-status[hidden] { display: none; }
 
   /* ホームの入口(一覧の上の、小さなカード) */
   .record-entry {
@@ -517,6 +522,7 @@
   .theme-link.has-sub .theme-link-right { flex: none; }
   .theme-link-sub { flex-basis: 100%; margin-top: 6px; }
   .mastery-pill { display: inline-block; font-size: 11px; line-height: 1.4; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--border); background: #faf7f0; color: var(--primary); font-weight: 700; white-space: nowrap; }
+  .untouched-pill { display: inline-block; font-size: 11px; line-height: 1.4; padding: 1px 9px; margin-left: 6px; border-radius: 999px; border: 1px dashed #b9a98a; background: transparent; color: #7a6a4a; font-weight: 700; white-space: nowrap; }
   .mastery-pill.complete { background: #eaf3ea; border-color: #9bbf9b; color: #2f6b2f; }
 
   /* 記録画面 */
@@ -556,6 +562,7 @@
     font: inherit; font-size: 14px; font-weight: 700; text-align: left; line-height: 1.5; cursor: pointer; margin-top: 8px;
   }
   .record-cta small { display: block; font-size: 12px; font-weight: 500; opacity: .85; }
+  .record-cta.record-cta-sub { background: #fff; color: var(--primary); border: 2px solid var(--primary); }
   .record-heading { font-size: 13px; font-weight: 700; color: var(--primary); margin: 14px 0 6px; }
   .record-group-row { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 5px 0; }
   .record-group-name { width: 96px; flex: none; overflow-wrap: anywhere; }

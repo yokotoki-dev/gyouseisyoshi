@@ -90,7 +90,11 @@
   let allQuestions = [];             // このテーマの全カード(「めざすカードだけ」で絞る前)
   let masteredIds = new Set();       // このテーマの、連続正解のカード(テーマを開いた時点)
   let cardProgressKnown = false;     // カードごとの進み具合を、取得できたか(できないときは、スイッチを出さない)
+  let focusKind = 'streak';          // 「めざすカードだけ」の中身。'streak'(連続正解をめざす) / 'untouched'(未着手だけ)
+  let untouchedIds = new Set();      // このテーマの、一度も解答していないカード(テーマを開いた時点)
+  let focusKindOnNextLoad = 'streak';
   let focusMode = false;             // 「連続正解をめざすカードだけ解く」が、ONか
+  let shuffledBucketOrder = null;    // シャッフル中の、バケツの並び(ids)。スイッチの切り替えなどで描き直しても、並びを変えないため
   let focusOnNextLoad = false;       // 次に開くテーマを、ONで始めるか(記録画面のボタンから入るとき)
   let wrongThisSession = new Set();  // このテーマを開いてから、間違えたことのあるカードID(やり直しの正解を、1回目の正解と区別するため)
 
@@ -193,6 +197,7 @@
         order: locked ? [] : currentQuestions.map(q => q.id),   // ロック画面のときは、前のテーマのカードが残っているので、覚えない
         sorted: locked || isViewMode ? [] : [...sortedIds],
         focus: !locked && !isViewMode && focusMode,
+        focusKind,
         ts: Date.now()
       }));
     } catch (e) { /* 覚えられなくても、学習は、続けられる */ }
@@ -663,6 +668,9 @@
     } else if (sortMode === 'mastery') {
       const m = getThemeMastery(t);
       rightText = !m ? '' : m.complete ? 'すべて達成' : `あと${m.remaining}枚`;
+    } else if (sortMode === 'untouched') {
+      const n = getThemeUntouched(t);
+      rightText = !(t.cardCount > 0) ? '' : n > 0 ? `未着手 ${n}枚` : 'すべて解答済み';
     } else if (sortMode === 'attempts') {
       if (!t.attemptCount) rightText = '未挑戦';
       else rightText = t.questionCount > 0 ? `${getRounds(t).toFixed(1)}回` : `${t.attemptCount}回回答`;
@@ -711,6 +719,9 @@
       link.classList.add('has-sub');
       const sub = makeEl('span', 'theme-link-sub');
       sub.appendChild(makeEl('span', 'mastery-pill' + (pill.complete ? ' complete' : ''), pill.text));
+      // まだ1回も解いていないカードがあるテーマには、その枚数も出す(一部だけ解いたテーマでも、探せる)
+      const untouched = isLockedTheme(t, isPremiumUser) ? null : formatUntouchedPill(t);
+      if (untouched) sub.appendChild(makeEl('span', 'untouched-pill', untouched.text));
       link.appendChild(sub);
     }
     if (hit) {
@@ -878,13 +889,16 @@
     alert('リセットしました。');
   }
 
-  // 並べ替えボタン(押すと、そのモードに切り替わり、もう一度押すと、テーマ順に戻る)
+  // 並べ替えの選択欄(開いて、選ぶ。「テーマ順」を選ぶと、並べ替えなし)
+  // needsProgress: 学習の記録の集計を使う並べ替え(ログイン中で、集計が取れているときだけ出す)
   const SORT_BUTTONS = [
-    { id: 'sort-recommend-btn', mode: 'recommend',    label: 'おすすめ順に並べ替え' },
-    { id: 'sort-toggle-btn',    mode: 'accuracy',     label: '正答率が低い順に並べ替え' },
-    { id: 'sort-by-date-btn',   mode: 'lastAnswered', label: '最終回答日が古い順に並べ替え' },
-    { id: 'sort-by-count-btn',  mode: 'attempts',     label: '回答回数が少ない順に並べ替え' },
-    { id: 'sort-mastery-btn',   mode: 'mastery',      label: `${streakLabel()}をめざすカードが多い順に並べ替え` }
+    { id: 'sort-none-btn',      mode: 'none',         label: 'テーマ順' },
+    { id: 'sort-recommend-btn', mode: 'recommend',    label: 'おすすめ順' },
+    { id: 'sort-toggle-btn',    mode: 'accuracy',     label: '正答率が低い順' },
+    { id: 'sort-by-date-btn',   mode: 'lastAnswered', label: '最終回答日が古い順' },
+    { id: 'sort-by-count-btn',  mode: 'attempts',     label: '回答回数が少ない順' },
+    { id: 'sort-mastery-btn',   mode: 'mastery',      label: `${streakLabel()}をめざすカードが多い順`, needsProgress: true },
+    { id: 'sort-untouched-btn', mode: 'untouched',    label: '未着手のカードが多い順', needsProgress: true }
   ];
 
   // 学習の記録の表示を出せるか(ログイン中で、DBの集計が取れている)
@@ -892,15 +906,24 @@
     return !!currentUser && progressReady;
   }
 
+  function setSortPanelOpen(open) {
+    $('sort-panel').hidden = !open;
+    $('sort-select').setAttribute('aria-expanded', String(open));
+  }
+
   function updateSortButtons() {
-    // 集計を使う並べ替えは、使えないとき、ボタンごと隠す(選んだまま使えなくなったときは、テーマ順に戻す)
-    if (sortMode === 'mastery' && !masteryFeatureOn()) sortMode = 'none';
-    if (activeThemeSortMode === 'mastery' && !masteryFeatureOn()) activeThemeSortMode = 'none';
-    SORT_BUTTONS.forEach(({ id, mode, label }) => {
+    // 集計を使う並べ替えは、使えないとき、選択肢ごと隠す(選んだまま使えなくなったときは、テーマ順に戻す)
+    const needs = mode => (SORT_BUTTONS.find(b => b.mode === mode) || {}).needsProgress;
+    if (needs(sortMode) && !masteryFeatureOn()) sortMode = 'none';
+    if (needs(activeThemeSortMode) && !masteryFeatureOn()) activeThemeSortMode = 'none';
+    SORT_BUTTONS.forEach(({ id, mode, label, needsProgress }) => {
       const btn = $(id);
-      btn.classList.toggle('active', sortMode === mode);
-      btn.textContent = sortMode === mode ? 'テーマ順に戻す' : label;
-      if (mode === 'mastery') btn.hidden = !masteryFeatureOn();
+      const selected = sortMode === mode;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-pressed', String(selected));
+      btn.firstElementChild.textContent = selected ? '✓' : '';
+      if (needsProgress) btn.hidden = !masteryFeatureOn();
+      if (selected) $('sort-summary').textContent = label;
     });
   }
 
@@ -914,9 +937,17 @@
       });
     });
 
+    // 連続正解の回数(2)は、pure.js の定数から。選択肢の文字に入れる
+    const masteryLabel = $('sort-mastery-btn').querySelector('span:last-child');
+    masteryLabel.firstChild.textContent = `${streakLabel()}をめざすカードが多い順`;
+    $('sort-select').addEventListener('click', () => setSortPanelOpen($('sort-panel').hidden));
+    document.querySelector('.sort-filter').addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !$('sort-panel').hidden) { setSortPanelOpen(false); $('sort-select').focus(); }
+    });
     SORT_BUTTONS.forEach(({ id, mode }) => {
       $(id).addEventListener('click', () => {
-        sortMode = sortMode === mode ? 'none' : mode;
+        sortMode = mode;
+        setSortPanelOpen(false);
         updateSortButtons();
         applyListFilter();
       });
@@ -1000,6 +1031,7 @@
     const pool = getActiveThemePool();
     if (!pool.length) return;
     const currentIndex = pool.findIndex(t => t.id === currentThemeId);
+    focusOnNextLoad = focusMode; focusKindOnNextLoad = focusKind;   // 「めざすカードだけ」のON/OFFと中身は、次のテーマにも引き継ぐ
     loadTheme(pool[(currentIndex + 1) % pool.length].id);
   }
 
@@ -1009,6 +1041,7 @@
     const pool = getActiveThemePool();
     if (!pool.length) return;
     const candidates = pool.length > 1 ? pool.filter(t => t.id !== currentThemeId) : pool;
+    focusOnNextLoad = focusMode; focusKindOnNextLoad = focusKind;
     loadTheme(candidates[Math.floor(Math.random() * candidates.length)].id);
   }
 
@@ -1023,6 +1056,7 @@
       return;
     }
     const best = pool.slice().sort(getThemeComparator('recommend', { now: Date.now(), isPremium: isPremiumUser }))[0];
+    focusOnNextLoad = focusMode; focusKindOnNextLoad = focusKind;
     loadTheme(best.id);
   }
   function showRecommendNote(text) {
@@ -1152,6 +1186,17 @@
       }
     } else {
       mastery.appendChild(makeEl('p', 'record-remaining', `すべてのカードが、${streakLabel()}です`));
+    }
+    // 一部だけ解いたテーマに残っている分も含めて、まだ1回も解いていないカードが、いちばん多いテーマ
+    const untouchedTarget = pickMostUntouchedTheme(themeSequence, { isPremium: isPremiumUser });
+    if (untouchedTarget) {
+      const cta2 = makeEl('button', 'record-cta record-cta-sub');
+      cta2.type = 'button';
+      cta2.id = 'record-cta-untouched';
+      cta2.append(document.createTextNode('まだ解いていないカードが、いちばん多いテーマを解く'),
+        makeEl('small', '', `${untouchedTarget.title}(${untouchedTarget.categoryName}) ・ 未着手 ${fmt(getThemeUntouched(untouchedTarget))}枚`));
+      cta2.addEventListener('click', () => { focusOnNextLoad = true; focusKindOnNextLoad = 'untouched'; openTheme(untouchedTarget.id); });
+      mastery.appendChild(cta2);
     }
     body.appendChild(mastery);
 
@@ -1368,13 +1413,18 @@
   // opts.keepLock: 同じテーマを読み込み直すとき(解除コード・ログイン状態の変化・モード切替)は、ロック画面を消さずに残す
   async function loadTheme(themeId, opts = {}) {
     currentThemeId = themeId;
+    shuffledBucketOrder = null;
     // 読み込み直しからの復帰なら、その途中経過を、ここで1回だけ受け取る(別のテーマを開いたなら、使わない)
     const resume = pendingResume && pendingResume.themeId === themeId ? pendingResume : null;
     pendingResume = null;
     // 「連続正解をめざすカードだけ解く」で始めるか(記録画面のボタン・解き終わりの案内から来たとき・読み込み直しの前にONだったとき)
     const wantFocus = !!opts.focus || focusOnNextLoad || !!(resume && resume.focus);
+    const wantKind = opts.focusKind || (focusOnNextLoad ? focusKindOnNextLoad : null) || (resume && resume.focusKind) || 'streak';
     focusOnNextLoad = false;
+    focusKindOnNextLoad = 'streak';
     focusMode = false;
+    focusKind = 'streak';
+    untouchedIds = new Set();
     cardProgressKnown = false;
     masteredIds = new Set();
     allQuestions = [];
@@ -1485,9 +1535,11 @@
       const streaks = {};
       progressRows.forEach(r => { streaks[r.question_id] = Number(r.streak) || 0; });
       masteredIds = getMasteredIds(streaks);
+      untouchedIds = getUntouchedIds(allQuestions.map(q => q.id), progressRows.map(r => r.question_id));
     }
+    focusKind = wantKind === 'untouched' ? 'untouched' : 'streak';
     focusMode = cardProgressKnown && wantFocus;
-    if (focusMode) currentQuestions = allQuestions.filter(q => !masteredIds.has(q.id));
+    if (focusMode) currentQuestions = focusFiltered();
     selectedQuestionId = null;
     selectedCardEl = null;
     selectedBucketId = null;
@@ -1523,19 +1575,28 @@
     const deckCount = currentQuestions.filter(q => !sortedIds.has(q.id)).length;
     const row = $('focus-row');
     row.hidden = !(cardProgressKnown && !isViewMode && allQuestions.length > 0);
-    $('focus-title').textContent = `${streakLabel()}をめざすカードだけ解く`;
+    $('focus-title').textContent = focusKind === 'untouched' ? '未着手のカードだけ解く' : `${streakLabel()}をめざすカードだけ解く`;
     $('focus-sub').textContent = focusMode
       ? `残り ${deckCount}枚 / ${allQuestions.length}枚`
-      : `${streakLabel()}のカード ${masteredIds.size}/${allQuestions.length}枚`;
+      : (focusKind === 'untouched'
+        ? `未着手のカード ${untouchedIds.size}/${allQuestions.length}枚`
+        : `${streakLabel()}のカード ${masteredIds.size}/${allQuestions.length}枚`);
     $('focus-switch').setAttribute('aria-checked', String(focusMode));
     $('focus-switch').classList.toggle('on', focusMode);
     if (!(focusMode && deckCount === 0)) $('focus-done').hidden = true;   // まだカードが残っているあいだは、解き終わりの案内を、出さない
   }
 
+  // 「めざすカードだけ」がONのときに出すカード
+  function focusFiltered() {
+    return focusKind === 'untouched'
+      ? allQuestions.filter(q => untouchedIds.has(q.id))
+      : allQuestions.filter(q => !masteredIds.has(q.id));
+  }
+
   function toggleFocus() {
     if (!cardProgressKnown) return;
     focusMode = !focusMode;
-    currentQuestions = focusMode ? allQuestions.filter(q => !masteredIds.has(q.id)) : allQuestions;
+    currentQuestions = focusMode ? focusFiltered() : allQuestions;
     clearCardSelection();
     clearBucketSelection();
     closeExplanationBubble();
@@ -1563,32 +1624,54 @@
       loadUserProgress()
     ]);
     if (themeId !== currentThemeId || !focusMode || box.hidden) return;   // 待つあいだに、別のテーマへ移った・スイッチを切った
-    const streaks = {};
-    (!error && Array.isArray(data) ? data : []).forEach(r => { streaks[r.question_id] = Number(r.streak) || 0; });
-    const nowMastered = getMasteredIds(streaks);
-    const remaining = allQuestions.filter(q => !nowMastered.has(q.id)).length;
+    const rows = !error && Array.isArray(data) ? data : [];
     const total = allQuestions.length;
-    const title = makeEl('p', 'focus-done-title', remaining === 0 ? `すべて${streakLabel()}しました` : 'ひととおり、解き終えました');
-    const sub = makeEl('p', 'focus-done-sub', remaining === 0
-      ? `${total}枚すべてが、1回目で${STREAK_TARGET}回続けて正解です`
-      : `${streakLabel()}まで、あと${remaining}枚です`);
+    const kind = focusKind;
+    let remaining, title, sub, againLabel, next, nextLabel, nextCount;
+    if (kind === 'untouched') {
+      remaining = allQuestions.filter(q => !rows.some(r => r.question_id === q.id)).length;   // まだ、解答のないカード(保存できなかったとき)
+      title = makeEl('p', 'focus-done-title', remaining === 0 ? '未着手のカードは、すべて解きました' : 'ひととおり、解き終えました');
+      sub = makeEl('p', 'focus-done-sub', remaining === 0 ? 'このテーマに、一度も解いていないカードは、ありません' : `まだ解いていないカードが、あと${remaining}枚あります`);
+      againLabel = '未着手のカードだけ、もう一度解く';
+      next = pickMostUntouchedTheme(themeSequence, { exclude: themeId, isPremium: isPremiumUser });
+      nextLabel = '次の、未着手のカードが多いテーマへ';
+      nextCount = next ? `未着手 ${getThemeUntouched(next)}枚` : '';
+    } else {
+      const streaks = {};
+      rows.forEach(r => { streaks[r.question_id] = Number(r.streak) || 0; });
+      const nowMastered = getMasteredIds(streaks);
+      remaining = allQuestions.filter(q => !nowMastered.has(q.id)).length;
+      title = makeEl('p', 'focus-done-title', remaining === 0 ? `すべて${streakLabel()}しました` : 'ひととおり、解き終えました');
+      sub = makeEl('p', 'focus-done-sub', remaining === 0
+        ? `${total}枚すべてが、1回目で${STREAK_TARGET}回続けて正解です`
+        : `${streakLabel()}まで、あと${remaining}枚です`);
+      againLabel = `もう一度、${streakLabel()}をめざすカードだけ解く`;
+      next = pickMostRemainingTheme(themeSequence, { exclude: themeId, isPremium: isPremiumUser });
+      nextLabel = `次の、${streakLabel()}をめざすカードが多いテーマへ`;
+      nextCount = next ? `${getThemeMastery(next).remaining}枚が残り` : '';
+    }
     box.replaceChildren(title, sub);
     if (remaining > 0) {
-      const again = makeEl('button', 'focus-done-btn', `もう一度、${streakLabel()}をめざすカードだけ解く`);
+      const again = makeEl('button', 'focus-done-btn', againLabel);
       again.type = 'button'; again.id = 'focus-again';
-      again.addEventListener('click', () => loadTheme(themeId, { focus: true }));
+      again.addEventListener('click', () => loadTheme(themeId, { focus: true, focusKind: kind }));
       box.appendChild(again);
     }
-    const next = pickMostRemainingTheme(themeSequence, { exclude: themeId, isPremium: isPremiumUser });
+    if (kind === 'untouched') {
+      // 未着手をひととおり解いたら、そのまま、連続正解をめざす流れに進める
+      const toStreak = makeEl('button', 'focus-done-btn', `続けて、${streakLabel()}をめざすカードだけ解く`);
+      toStreak.type = 'button'; toStreak.id = 'focus-to-streak';
+      toStreak.addEventListener('click', () => loadTheme(themeId, { focus: true, focusKind: 'streak' }));
+      box.appendChild(toStreak);
+    }
     if (next) {
-      const m = getThemeMastery(next);
-      const btn = makeEl('button', 'record-cta', `次の、${streakLabel()}をめざすカードが多いテーマへ`);
+      const btn = makeEl('button', 'record-cta', nextLabel);
       btn.type = 'button'; btn.id = 'focus-next';
-      btn.appendChild(makeEl('small', '', `${next.title}(${next.categoryName}) ・ ${m.remaining}枚が残り`));
-      btn.addEventListener('click', () => { focusOnNextLoad = true; window.scrollTo(0, 0); loadTheme(next.id); });
+      btn.appendChild(makeEl('small', '', `${next.title}(${next.categoryName}) ・ ${nextCount}`));
+      btn.addEventListener('click', () => { focusOnNextLoad = true; focusKindOnNextLoad = kind; window.scrollTo(0, 0); loadTheme(next.id); });
       box.appendChild(btn);
     } else {
-      box.appendChild(makeEl('p', 'focus-done-sub', `ほかに、${streakLabel()}をめざすカードの残っているテーマは、ありません`));
+      box.appendChild(makeEl('p', 'focus-done-sub', kind === 'untouched' ? 'ほかに、未着手のカードの残っているテーマは、ありません' : `ほかに、${streakLabel()}をめざすカードの残っているテーマは、ありません`));
     }
     const all = makeEl('button', 'focus-done-btn', 'すべてのカードで、解き直す');
     all.type = 'button'; all.id = 'focus-all';
@@ -2169,7 +2252,15 @@
   // currentBuckets を、今の設定(シャッフルの有無・閲覧モード)で描画する
   function renderBuckets() {
     const shuffle = isShuffleEnabled && currentThemeShuffleAllowed;
-    const orderedBuckets = shuffle ? shuffleArray(currentBuckets.slice()) : currentBuckets;
+    let orderedBuckets = currentBuckets;
+    if (shuffle) {
+      const ids = currentBuckets.map(b => b.id);
+      const cached = shuffledBucketOrder;
+      if (!cached || cached.length !== ids.length || !cached.every(id => ids.includes(id))) {
+        shuffledBucketOrder = shuffleArray(currentBuckets.slice()).map(b => b.id);
+      }
+      orderedBuckets = shuffledBucketOrder.map(id => currentBuckets.find(b => b.id === id));
+    }
     const el = $('buckets');
     el.innerHTML = '';
 
@@ -2541,6 +2632,7 @@
       toggleShuffleSetting();
       clearBucketSelection(); // バケツを作り直すため、古い選択状態(DOM参照)は、念のためクリアする
       closeExplanationBubble(); // バケツの位置が変わるため、吹き出しも一緒に閉じる
+      shuffledBucketOrder = null;   // シャッフルのボタンは、並べ直す
       if (currentBuckets.length) renderBuckets();
     });
     $('list-shuffle-toggle-btn').addEventListener('click', toggleShuffleSetting);

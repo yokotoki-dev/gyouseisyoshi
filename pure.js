@@ -91,6 +91,11 @@
       const rem = t => { const m = getThemeMastery(t); return m ? m.remaining : -1; };
       return (a, b) => rem(b) - rem(a);
     }
+    if (mode === 'untouched') {
+      // 未着手(一度も解答していない)のカードが多い順(集計が無いテーマは、最後)。同じ枚数なら、元のテーマ順
+      const un = t => (t && t.cardCount > 0) ? getThemeUntouched(t) : -1;
+      return (a, b) => un(b) - un(a);
+    }
     if (mode === 'attempts') {
       // 周回数(回答回数 ÷ カード枚数)が少ない順。未挑戦=0が先頭になる
       return (a, b) => getRounds(a) - getRounds(b);
@@ -613,4 +618,34 @@
     const out = new Set();
     Object.keys(streaks || {}).forEach(id => { if (streaks[id] >= need) out.add(id); });
     return out;
+  }
+
+  // 一度も解答していないカード(未着手)の枚数。解けるカードのうち、解答のあるカードを引いた数
+  function getThemeUntouched(t) {
+    if (!t || !(t.cardCount > 0)) return 0;
+    return Math.max(t.cardCount - Math.min(t.answeredCards || 0, t.cardCount), 0);
+  }
+
+  // 一覧に出す「未着手 ◯枚」。0枚のテーマ・集計のないテーマは、出さない
+  function formatUntouchedPill(t) {
+    const n = getThemeUntouched(t);
+    return n > 0 ? { text: `未着手 ${n}枚` } : null;
+  }
+
+  // 「未着手のカードが、いちばん多いテーマ」。一部だけ解いたテーマも、残りの未着手の枚数で比べる。
+  // 開けないテーマ・いま開いているテーマ(exclude)・0枚のテーマは、選ばない。同じ枚数なら、先に並んでいるほう
+  function pickMostUntouchedTheme(themes, opts = {}) {
+    let best = null, bestN = 0;
+    (themes || []).forEach(t => {
+      if (t.id === opts.exclude || isLockedTheme(t, opts.isPremium)) return;
+      const n = getThemeUntouched(t);
+      if (n > bestN) { best = t; bestN = n; }
+    });
+    return best;
+  }
+
+  // 解答のあるカード(user_card_progress に行があるカード)を除いた、未着手のカードのID
+  function getUntouchedIds(questionIds, answeredIds) {
+    const answered = new Set(answeredIds || []);
+    return new Set((questionIds || []).filter(id => !answered.has(id)));
   }

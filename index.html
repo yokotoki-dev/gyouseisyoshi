@@ -48,21 +48,27 @@
       <button class="filter-btn" data-filter="memo">📝 メモあり</button>
       <button class="filter-btn" id="filter-free-btn" data-filter="free" hidden>🆓 無料のみ</button>
     </div>
-    <div class="list-secondary-row">
-      <div class="sort-toggle-group">
-        <button class="sort-toggle-btn" id="sort-recommend-btn">おすすめ順に並べ替え</button>
-        <button class="sort-toggle-btn" id="sort-toggle-btn">正答率が低い順に並べ替え</button>
-        <button class="sort-toggle-btn" id="sort-by-date-btn">最終回答日が古い順に並べ替え</button>
-        <button class="sort-toggle-btn" id="sort-by-count-btn">回答回数が少ない順に並べ替え</button>
-        <button class="sort-toggle-btn" id="sort-mastery-btn" hidden>連続正解をめざすカードが多い順に並べ替え</button>
+    <div class="sort-filter">
+      <button type="button" id="sort-select" class="sort-select" aria-expanded="false" aria-controls="sort-panel">
+        <b>並べ替え</b>
+        <span id="sort-summary">テーマ順</span>
+        <span class="sort-select-arrow" aria-hidden="true">▾</span>
+      </button>
+      <div id="sort-panel" class="sort-panel" hidden>
+        <button type="button" class="sort-opt" id="sort-none-btn"><span class="sort-ck"></span><span>テーマ順<small>決まった順番</small></span></button>
+        <button type="button" class="sort-opt" id="sort-recommend-btn"><span class="sort-ck"></span><span>おすすめ順<small>いま解くと良いテーマから</small></span></button>
+        <button type="button" class="sort-opt" id="sort-toggle-btn"><span class="sort-ck"></span><span>正答率が低い順</span></button>
+        <button type="button" class="sort-opt" id="sort-by-date-btn"><span class="sort-ck"></span><span>最終回答日が古い順</span></button>
+        <button type="button" class="sort-opt" id="sort-by-count-btn"><span class="sort-ck"></span><span>回答回数が少ない順</span></button>
+        <button type="button" class="sort-opt" id="sort-mastery-btn" hidden><span class="sort-ck"></span><span id="sort-mastery-label">2連続正解をめざすカードが多い順<small>ログイン中だけ</small></span></button>
+        <button type="button" class="sort-opt" id="sort-untouched-btn" hidden><span class="sort-ck"></span><span>未着手のカードが多い順<small>ログイン中だけ</small></span></button>
       </div>
+    </div>
+    <div class="list-chips">
       <div class="mode-switch">
         <span class="mode-badge" id="list-mode-badge">✏️ 仕分け中</span>
         <button class="mode-toggle-btn" id="list-mode-toggle-btn">モード切替</button>
       </div>
-    </div>
-    <div class="list-secondary-row">
-      <span></span>
       <button class="mode-toggle-btn" id="list-shuffle-toggle-btn">🔀 バケツシャッフルOFF</button>
     </div>
     <div id="theme-list"></div>
