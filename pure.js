@@ -494,24 +494,30 @@
     return out;
   }
 
-  // 周回: 全カードを n 回以上、正解したら、n周完了。いまは、(n+1)周目で、その進み具合は、「(n+1)回以上、正解したカード」の割合。
-  // 戻り値: { round(いま何周目か), doneCards(今の周を終えたカード), totalCards, percent(0〜99。全部終えたら、次の周に進むので、100にはならない) } / カードがなければ null
-  function getRoundProgress(passCounts) {
+  // 周回: 全カードのうち、ROUND_COVERAGE(95%)以上のカードを n 回以上、正解したら、n周完了。いまは、(n+1)周目で、その進み具合は、「(n+1)回以上、正解したカード」の割合。
+  // 「全部」ではなく「ほぼ全部」にしているのは、1つのテーマの成績のリセットや、新しいカードの追加で、周回の数字が、大きく動かないようにするため。
+  // 戻り値: { round(いま何周目か), doneCards(今の周を終えたカード), totalCards, percent(0〜94。95%に届いたら、次の周に進むので、100にはならない) } / カードがなければ null
+  const ROUND_COVERAGE = 0.95;
+  function getRoundProgress(passCounts, coverage = ROUND_COVERAGE) {
     const levels = Object.keys(passCounts || {}).map(Number).filter(k => passCounts[k] > 0).sort((a, b) => a - b);
     if (!levels.length) return null;
     const total = levels.reduce((s, k) => s + passCounts[k], 0);
-    const n = levels[0];                       // 全カードが、最低でも n 回は、正解している
-    const done = total - passCounts[n];        // それより多く(n+1回以上)正解しているカード
+    const need = Math.min(Math.max(Math.ceil(total * coverage), 1), total);   // 周を終えたと数えるのに、必要な枚数
+    const atLeast = lv => levels.reduce((s, k) => s + (k >= lv ? passCounts[k] : 0), 0);   // lv 回以上、正解したカードの枚数
+    let n = 0;
+    for (const lv of levels) { if (lv > n && atLeast(lv) >= need) n = lv; }   // 必要な枚数が、n 回以上は、正解している
+    const done = atLeast(n + 1);
     return { round: n + 1, doneCards: done, totalCards: total, percent: Math.floor(done * 100 / total) };
   }
 
-  // 周回の、補足の文(「1周目は、すべて解き終えました」など)
+  // 周回の、補足の文(「1周目を、終えました」など)。rule: 周と数える決まり(記録画面に、小さく出す)
   function describeRound(progress) {
     if (!progress) return null;
     return {
       headline: `${progress.round}周目`,
-      note: progress.round > 1 ? `${progress.round - 1}周目は、すべて解き終えました` : '1周目の途中です',
-      detail: `${progress.round}回以上解いたカード ${progress.doneCards.toLocaleString('en-US')} / ${progress.totalCards.toLocaleString('en-US')}枚`
+      note: progress.round > 1 ? `${progress.round - 1}周目を、終えました` : '1周目の途中です',
+      detail: `${progress.round}回以上解いたカード ${progress.doneCards.toLocaleString('en-US')} / ${progress.totalCards.toLocaleString('en-US')}枚`,
+      rule: `全カードの${Math.round(ROUND_COVERAGE * 100)}%以上を正解すると、1周と数えます`
     };
   }
 

@@ -541,6 +541,7 @@
   .record-bar { height: 10px; background: #ece7db; border-radius: 999px; overflow: hidden; margin: 8px 0 6px; }
   .record-bar i { display: block; height: 100%; background: var(--primary-light); border-radius: 999px; }
   .record-detail { margin: 0; font-size: 11px; color: var(--muted); }
+  .record-rule { margin-top: 2px; }
   .record-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
   .record-tile { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; min-width: 0; }
   .record-tile-k { font-size: 12px; color: var(--muted); }

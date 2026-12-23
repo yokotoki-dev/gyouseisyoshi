@@ -1130,7 +1130,7 @@
     pct.appendChild(makeEl('small', '', '%'));
     pct.id = 'record-pct';
     main.append(roundNo, pct);
-    round.append(head, main, recordBar(progress.percent), makeEl('p', 'record-detail', desc.detail));
+    round.append(head, main, recordBar(progress.percent), makeEl('p', 'record-detail', desc.detail), makeEl('p', 'record-detail record-rule', desc.rule));
     body.appendChild(round);
 
     // 延べ枚数・今週の学習日数
