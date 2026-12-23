@@ -1150,7 +1150,7 @@
     mastery.id = 'record-mastery';
     const cls = classifyCards(themeSequence);
     const mHead = makeEl('div', 'record-card-head');
-    mHead.append(makeEl('b', '', `${streakLabel()}のカード`), makeEl('span', 'record-card-note', `1回目で、${STREAK_TARGET}回続けて正解`));
+    mHead.append(makeEl('b', '', `${streakLabel()}のカード`), makeEl('span', 'record-card-note', `間違えずに、${STREAK_TARGET}回続けて正解`));
     mastery.appendChild(mHead);
     mastery.appendChild(bigNumber('record-count', fmt(cls.mastered), ` 枚 / ${fmt(cls.total)}枚`));
     const stack = makeEl('div', 'record-stack');
@@ -1643,7 +1643,7 @@
       remaining = allQuestions.filter(q => !nowMastered.has(q.id)).length;
       title = makeEl('p', 'focus-done-title', remaining === 0 ? `すべて${streakLabel()}しました` : 'ひととおり、解き終えました');
       sub = makeEl('p', 'focus-done-sub', remaining === 0
-        ? `${total}枚すべてが、1回目で${STREAK_TARGET}回続けて正解です`
+        ? `${total}枚すべてが、間違えずに、${STREAK_TARGET}回続けて正解です`
         : `${streakLabel()}まで、あと${remaining}枚です`);
       againLabel = `もう一度、${streakLabel()}をめざすカードだけ解く`;
       next = pickMostRemainingTheme(themeSequence, { exclude: themeId, isPremium: isPremiumUser });
