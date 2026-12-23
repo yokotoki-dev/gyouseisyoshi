@@ -60,7 +60,7 @@
   let visibleCategories = [];        // 選択欄に出しているカテゴリ(まとまりを、平らに並べたもの)
   let selectedCategoryIds = new Set(); // 選んでいるカテゴリ。空 = すべて
   let currentListFilter = 'all';     // 'all' | 'bookmark' | 'memo' | 'free'
-  let sortMode = 'none';             // 'none' | 'recommend'(おすすめ順) | 'accuracy'(正答率が低い順) | 'lastAnswered'(最終回答日が古い順) | 'attempts'(周回数が少ない順) | 'mastery'(連続正解をめざすカードが多い順) | 'round'(周回の未消化が多い順)
+  let sortMode = 'none';             // 'none' | 'recommend'(おすすめ順) | 'accuracy'(正答率が低い順) | 'lastAnswered'(最終回答日が古い順) | 'mastery'(連続正解をめざすカードが多い順) | 'round'(周回の未消化が多い順)
   let listRoundLevel = 0;            // 一覧を描くときの、いまの周回(-1)。「周回の未消化が多い順」の右側の数字に使う
   let isPremiumUser = false;         // 有料テーマにロックアイコンを出すかの判定に使う
   let searchHits = null;             // 検索の結果。null = 検索していない / Map(テーマID → ヒットの内訳)
@@ -675,9 +675,6 @@
     } else if (sortMode === 'round') {
       const n = getThemeUnfinished(t, listRoundLevel);
       rightText = n === null ? '' : n > 0 ? `未消化 ${n}枚` : '消化済み';
-    } else if (sortMode === 'attempts') {
-      if (!t.attemptCount) rightText = '未挑戦';
-      else rightText = t.questionCount > 0 ? `${getRounds(t).toFixed(1)}回` : `${t.attemptCount}回回答`;
     } else {
       rightText = t.accuracy === null ? '未挑戦' : `正答率 ${Math.round(t.accuracy * 100)}%`;
     }
@@ -898,11 +895,10 @@
   const SORT_BUTTONS = [
     { id: 'sort-none-btn',      mode: 'none',         label: 'テーマ順' },
     { id: 'sort-recommend-btn', mode: 'recommend',    label: 'おすすめ順' },
-    { id: 'sort-toggle-btn',    mode: 'accuracy',     label: '正答率が低い順' },
-    { id: 'sort-by-date-btn',   mode: 'lastAnswered', label: '最終回答日が古い順' },
-    { id: 'sort-by-count-btn',  mode: 'attempts',     label: '回答回数が少ない順' },
+    { id: 'sort-round-btn',     mode: 'round',        label: '周回の未消化が多い順', needsProgress: true },
     { id: 'sort-mastery-btn',   mode: 'mastery',      label: `${streakLabel()}をめざすカードが多い順`, needsProgress: true },
-    { id: 'sort-round-btn',     mode: 'round',        label: '周回の未消化が多い順', needsProgress: true }
+    { id: 'sort-toggle-btn',    mode: 'accuracy',     label: '正答率が低い順' },
+    { id: 'sort-by-date-btn',   mode: 'lastAnswered', label: '最終回答日が古い順' }
   ];
 
   // 学習の記録の表示を出せるか(ログイン中で、DBの集計が取れている)

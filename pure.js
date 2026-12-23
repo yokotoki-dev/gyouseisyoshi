@@ -98,10 +98,6 @@
       const rem = t => { const n = getThemeUnfinished(t, lv); return n === null ? -1 : n; };
       return (a, b) => rem(b) - rem(a);
     }
-    if (mode === 'attempts') {
-      // 周回数(回答回数 ÷ カード枚数)が少ない順。未挑戦=0が先頭になる
-      return (a, b) => getRounds(a) - getRounds(b);
-    }
     return () => 0;
   }
 
