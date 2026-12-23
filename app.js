@@ -60,7 +60,8 @@
   let visibleCategories = [];        // 選択欄に出しているカテゴリ(まとまりを、平らに並べたもの)
   let selectedCategoryIds = new Set(); // 選んでいるカテゴリ。空 = すべて
   let currentListFilter = 'all';     // 'all' | 'bookmark' | 'memo' | 'free'
-  let sortMode = 'none';             // 'none' | 'recommend'(おすすめ順) | 'accuracy'(正答率が低い順) | 'lastAnswered'(最終回答日が古い順) | 'attempts'(周回数が少ない順)
+  let sortMode = 'none';             // 'none' | 'recommend'(おすすめ順) | 'accuracy'(正答率が低い順) | 'lastAnswered'(最終回答日が古い順) | 'attempts'(周回数が少ない順) | 'mastery'(連続正解をめざすカードが多い順) | 'round'(周回の未消化が多い順)
+  let listRoundLevel = 0;            // 一覧を描くときの、いまの周回(-1)。「周回の未消化が多い順」の右側の数字に使う
   let isPremiumUser = false;         // 有料テーマにロックアイコンを出すかの判定に使う
   let searchHits = null;             // 検索の結果。null = 検索していない / Map(テーマID → ヒットの内訳)
   let searchKeywords = [];           // いま表示している検索結果の、キーワード
@@ -591,13 +592,20 @@
   }
 
   // 並べ替えの比較関数に渡す、いまの状態(おすすめ順だけが使う: 今の時刻と、購入済みか)
+  // いま全体で目指している周回の、1つ前の回数(1周目なら0)。「周回の未消化が多い順」で使う
+  function currentRoundLevel() {
+    const p = getRoundProgress(mergePassCounts(themeSequence.map(t => t.passCounts)));
+    return p ? p.round - 1 : 0;
+  }
+
   function comparatorContext() {
-    return { now: Date.now(), isPremium: isPremiumUser };
+    return { now: Date.now(), isPremium: isPremiumUser, roundLevel: sortMode === 'round' || activeThemeSortMode === 'round' ? currentRoundLevel() : 0 };
   }
 
   function renderThemeList() {
     const el = $('theme-list');
     el.innerHTML = '';
+    listRoundLevel = sortMode === 'round' ? currentRoundLevel() : 0;
     // 学習の記録の入口と、並べ替えのボタンは、ログイン・集計の状態に合わせて、そのつど整える
     updateSortButtons();
     renderRecordEntry();
@@ -664,9 +672,9 @@
     } else if (sortMode === 'mastery') {
       const m = getThemeMastery(t);
       rightText = !m ? '' : m.complete ? 'すべて達成' : `あと${m.remaining}枚`;
-    } else if (sortMode === 'untouched') {
-      const n = getThemeUntouched(t);
-      rightText = !(t.cardCount > 0) ? '' : n > 0 ? `未着手 ${n}枚` : 'すべて解答済み';
+    } else if (sortMode === 'round') {
+      const n = getThemeUnfinished(t, listRoundLevel);
+      rightText = n === null ? '' : n > 0 ? `未消化 ${n}枚` : '消化済み';
     } else if (sortMode === 'attempts') {
       if (!t.attemptCount) rightText = '未挑戦';
       else rightText = t.questionCount > 0 ? `${getRounds(t).toFixed(1)}回` : `${t.attemptCount}回回答`;
@@ -894,7 +902,7 @@
     { id: 'sort-by-date-btn',   mode: 'lastAnswered', label: '最終回答日が古い順' },
     { id: 'sort-by-count-btn',  mode: 'attempts',     label: '回答回数が少ない順' },
     { id: 'sort-mastery-btn',   mode: 'mastery',      label: `${streakLabel()}をめざすカードが多い順`, needsProgress: true },
-    { id: 'sort-untouched-btn', mode: 'untouched',    label: '未着手のカードが多い順', needsProgress: true }
+    { id: 'sort-round-btn',     mode: 'round',        label: '周回の未消化が多い順', needsProgress: true }
   ];
 
   // 学習の記録の表示を出せるか(ログイン中で、DBの集計が取れている)

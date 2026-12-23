@@ -91,10 +91,12 @@
       const rem = t => { const m = getThemeMastery(t); return m ? m.remaining : -1; };
       return (a, b) => rem(b) - rem(a);
     }
-    if (mode === 'untouched') {
-      // 未着手(一度も解答していない)のカードが多い順(集計が無いテーマは、最後)。同じ枚数なら、元のテーマ順
-      const un = t => (t && t.cardCount > 0) ? getThemeUntouched(t) : -1;
-      return (a, b) => un(b) - un(a);
+    if (mode === 'round') {
+      // 周回の未消化(いまの周で、まだ終えていないカード)が多い順(集計が無いテーマは、最後)。同じ枚数なら、元のテーマ順
+      // ctx.roundLevel: 全体で、いま何回目を目指しているか(周回 - 1)。1周目なら0 → 「未着手」と同じ数になる
+      const lv = ctx.roundLevel || 0;
+      const rem = t => { const n = getThemeUnfinished(t, lv); return n === null ? -1 : n; };
+      return (a, b) => rem(b) - rem(a);
     }
     if (mode === 'attempts') {
       // 周回数(回答回数 ÷ カード枚数)が少ない順。未挑戦=0が先頭になる
@@ -629,6 +631,15 @@
   function getThemeUntouched(t) {
     if (!t || !(t.cardCount > 0)) return 0;
     return Math.max(t.cardCount - Math.min(t.answeredCards || 0, t.cardCount), 0);
+  }
+
+  // 周回の未消化: いまの周(level+1 回目)で、まだ終えていないカードの枚数 = 正解が level 回以下のカード。集計が無いテーマは null
+  function getThemeUnfinished(t, level) {
+    if (!t || !t.passCounts || !(t.cardCount > 0)) return null;
+    const lv = Math.max(Number(level) || 0, 0);
+    let n = 0;
+    Object.keys(t.passCounts).forEach(k => { if (Number(k) <= lv) n += Number(t.passCounts[k]) || 0; });
+    return Math.min(n, t.cardCount);
   }
 
   // 一覧に出す「未着手 ◯枚」。0枚のテーマ・集計のないテーマは、出さない
