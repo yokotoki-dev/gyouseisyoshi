@@ -1220,7 +1220,7 @@
 
     // シェア
     const share = makeEl('div', 'record-share');
-    const btn = makeEl('button', 'record-share-btn', '𝕏 に画像をシェア');
+    const btn = makeEl('button', 'record-share-btn', '画像をシェアする');
     btn.type = 'button';
     btn.id = 'record-share-btn';
     btn.addEventListener('click', onShareClick);
@@ -1351,7 +1351,7 @@
     el.hidden = !text;
   }
 
-  // 「Xに画像をシェア」。スマホ(画像つきの共有に対応している端末)では、共有メニューを開く。
+  // 「画像をシェアする」。スマホ(画像つきの共有に対応している端末)では、共有メニューを開く。
   // それ以外(主にパソコン)では、画像を保存して、Xの投稿画面を開く(Xの仕組み上、投稿画面に、画像を直接つけられないため)
   function onShareClick() {
     const pageUrl = location.origin && location.origin !== 'null' ? location.origin + '/' : '';
