@@ -45,11 +45,7 @@
 
   // ── 2. 純粋なロジック ───────────────────────────────
   // 画面にも通信にも触れない関数は、pure.js に置いてある(先に読み込まれる。tests/unit.test.js が単体で検査している)。
-  //   shuffleArray / getRounds / getThemeComparator / formatLastAnsweredAt / getBucketBarColumns /
-  //   sameCardText / judgeAnswer / parseSearchKeywords / formatSearchHit / splitMemoLinks / buildReportUrl /
-  //   formatThemeDate / getThemeBadge / parseTipBlocks / circledNumber(フローチャートの枠の番号) /
-  //   学習の記録: STREAK_TARGET / streakLabel / mergePassCounts / getRoundProgress / describeRound / getThemeMastery / classifyCards /
-  //   pickMostRemainingTheme / summarizeProgressByGroup / getActivitySummary / buildShareText / formatMasteryPill / getMasteredIds
+  // 関数の一覧と説明は、pure.js の中を見る。
 
   // ── 3. 状態(メモリ上に持つ値) ──────────────────────
   // ログイン中のユーザー。undefined = まだ確認していない / null = 未ログイン
@@ -1204,7 +1200,7 @@
     const groups = summarizeProgressByGroup(themeSequence, categoryList, isPremiumUser).filter(g => g.progress || g.locked);
     if (groups.length) {
       body.appendChild(makeEl('h3', 'record-heading', '分野ごとの周回'));
-      const box = makeEl('section', 'record-card record-groups');
+      const box = makeEl('section', 'record-card');
       box.id = 'record-groups';
       groups.forEach(g => {
         const row = makeEl('div', 'record-group-row');

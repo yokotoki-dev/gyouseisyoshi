@@ -514,7 +514,6 @@
   function describeRound(progress) {
     if (!progress) return null;
     return {
-      headline: `${progress.round}周目`,
       note: progress.round > 1 ? `${progress.round - 1}周目を、終えました` : '1周目の途中です',
       detail: `${progress.round}回以上解いたカード ${progress.doneCards.toLocaleString('en-US')} / ${progress.totalCards.toLocaleString('en-US')}枚`,
       rule: `周回数は目安です(全カードの${Math.round(ROUND_COVERAGE * 100)}%以上を正解すると、1周と数えます)`
@@ -594,7 +593,7 @@
     const week = WEEKDAY_LABELS.map((label, i) => {
       const date = addDays(monday, i);
       const count = counts[date] || 0;
-      return { label, date, count, studied: count > 0, isToday: date === todayStr, isFuture: date > todayStr };
+      return { label, date, count, studied: count > 0 };
     });
     return {
       today: counts[todayStr] || 0,

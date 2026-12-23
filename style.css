@@ -116,9 +116,8 @@
   .memo-view { font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
   .memo-view a { color: var(--primary-light); text-decoration: underline; }
   .memo-view.empty { color: var(--muted); cursor: pointer; }
-  .memo-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .memo-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
   .memo-actions[hidden] { display: none; }
-  .memo-actions { gap: 8px; }
   .memo-delete-btn { color: var(--incorrect); }
   .memo-delete-confirm { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--incorrect); border-radius: 8px; font-size: 13px; }
   .memo-delete-confirm p { margin: 0 0 8px; }
@@ -174,7 +173,6 @@
   .footer-link { text-align: center; margin-top: 32px; font-size: 12px; }
   .footer-link a { color: var(--muted); }
   .list-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-  .list-secondary-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
   /* 並べ替え: カテゴリの選択欄と同じ作りの、選択欄 */
   .sort-filter { margin-bottom: 10px; }
   .sort-select { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 15px; color: var(--ink); text-align: left; cursor: pointer; box-sizing: border-box; }
