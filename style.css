@@ -80,6 +80,32 @@
   .tip-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.6; }
   .tip-table th, .tip-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
   .tip-table thead th { background: #f3ede1; font-weight: 700; }
+  /* フローチャート(ポイント): 枠(質問・手順)を縦に並べ、答えの行を下に付ける。枝は横に並べず、縦に積む */
+  .tip-flow { margin: 0 0 14px; }
+  .flow-node { display: flex; gap: 6px; align-items: baseline; padding: 8px 12px; border: 1px solid var(--primary-light); background: #eef2f8; border-radius: 8px; font-weight: 700; line-height: 1.6; }
+  .flow-node.flow-step { border-color: var(--border); background: #faf7f0; }
+  .flow-no { flex: none; color: var(--primary-light); }
+  .flow-text { min-width: 0; overflow-wrap: anywhere; }
+  .flow-br { list-style: none; margin: 0 0 0 14px; padding: 6px 0 6px 18px; border-left: 3px solid #c9d3e3; }
+  .flow-br li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; padding: 3px 0; line-height: 1.6; }
+  .flow-chip { flex: none; max-width: 100%; padding: 1px 9px; border: 1px solid var(--border); border-radius: 999px; background: #faf7f0; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+  .flow-br .go .flow-chip { border-color: var(--primary-light); background: #eef2f8; }
+  .flow-arrow, .flow-link { flex: none; color: var(--primary-light); font-weight: 700; }
+  .flow-link { display: block; margin: 2px 0 2px 14px; line-height: 1.4; }
+  .flow-res { flex: 1 1 12em; min-width: 0; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: #fbf9f4; overflow-wrap: anywhere; }
+  /* ツリー図(ポイント): 分類の木。入れ子の一覧に、左の線と枝の短い線を付ける。根は濃い色、その下は薄い青 */
+  .tip-tree { margin: 0 0 14px; }
+  .tip-tree ul { list-style: none; margin: 0; padding: 0 0 0 16px; }
+  .tip-tree > ul { padding-left: 0; }
+  .tip-tree li { position: relative; padding: 3px 0 3px 16px; line-height: 1.6; }
+  .tip-tree > ul > li { padding-left: 0; }
+  .tip-tree li li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 2px solid #c9d3e3; }
+  .tip-tree li li::after { content: ''; position: absolute; left: 0; top: 19px; width: 12px; border-top: 2px solid #c9d3e3; }
+  .tip-tree li li:last-child::before { bottom: auto; height: 19px; }
+  .tree-node { display: inline-block; max-width: 100%; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: #fbf9f4; overflow-wrap: anywhere; }
+  .tree-node.d0 { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
+  .tree-node.d1 { background: #eef2f8; border-color: var(--primary-light); font-weight: 700; }
+  .tip-tree .d0 strong { background: none; color: #ffe08a; }
   .tip-body strong, .memo-view strong { font-weight: 700; background: linear-gradient(transparent 58%, #ffe08a 58%); }  /* 蛍光ペン風の下線 */
   .memo { margin: 0 0 16px; }
   .memo-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; }

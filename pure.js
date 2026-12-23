@@ -166,13 +166,52 @@
   // 表の書き方: 「|」で始まる行が連続している部分が、1つの表。「|訴え|傷の重さ|」のように、列を「|」で区切る(行末の「|」は、省略してもよい)。
   //   Markdown風の区切りの行(|---|---|)や、空のセルだけの行は、読み飛ばす。表の行が1行だけのときは、表にせず、ふつうの文字として出す。
   //   表の前後に空行がなくても、表と文章は、分けて扱う。空行で、表は終わる。
+  //   { type: 'flow', nodes: [{ kind: 'q' | 'step', text, branches: [{ kind: 'exit', label, text } | { kind: 'go', label }] }] }
+  //                                              … フローチャート。nodes は、上から下へ並ぶ枠(番号は、表示のときに、1から振る)
+  // フローチャートの書き方: 「？」(半角の「?」でもよい)で始まる行が「質問の枠」、「■」で始まる行が「手順の枠」。
+  //   枠の次の行に、答えを書く。「ラベル → 結果」は、そこで終わる枠(ラベルは、なくてもよい)/「ラベル ↓」(行末が「↓」)は、次の枠へ進む印。
+  //   答えの行のない枠は、そのまま次の枠へ、矢印でつながる(一直線の手順)。枠も答えの行も、続けて書く。空行・ふつうの文・表の行で、フローは終わる。
+  //   枠が1つで、答えの行もないときは、フローにせず、ふつうの文字として出す。
+  //   { type: 'tree', root: { text, children: [{ text, children: […] }, …] } }
+  //                                              … ツリー図(分類の木)。root が根、children が1段下の枝(さらに下の枝を、持てる)
+  // ツリー図の書き方: 「◆」で始まる行が、木の根。そのあとの「-」(全角の「－」でもよい)で始まる行が、枝。「-」の数が、深さ(「-」=根の下、「--」=その下)。
+  //   深さは、1段ずつしか進めない(「-」の次に「---」と書いても、「--」として扱う)。いちばん深くて6段(それより深くしても、6段)。
+  //   空行・ふつうの文・表の行・フローの枠で、木は終わる。根だけで枝がないときは、木にせず、ふつうの文字として出す。
   // 前後の空白は捨てる。文字は、そのまま(記号やHTMLらしい文字も、加工しない)
   function parseTipBlocks(text) {
     if (typeof text !== 'string') return [];
     const blocks = [];
     let lines = [];      // 作りかけの段落
     let tableLines = []; // 作りかけの表(「|」で始まる行)
+    let flow = null;     // 作りかけのフロー { nodes, raw }
+    let tree = null;     // 作りかけのツリー図 { root, stack, raw }
     const flushParagraph = () => { if (lines.length) { blocks.push({ type: 'p', lines }); lines = []; } };
+    const flushFlow = () => {
+      if (!flow) return;
+      const f = flow; flow = null;
+      if (f.nodes.length < 2 && !f.nodes[0].branches.length) { blocks.push({ type: 'p', lines: f.raw }); return; }   // 枠1つだけでは、フローにしない
+      blocks.push({ type: 'flow', nodes: f.nodes });
+    };
+    const flushTree = () => {
+      if (!tree) return;
+      const t = tree; tree = null;
+      if (!t.root.children.length) { blocks.push({ type: 'p', lines: t.raw }); return; }   // 根だけでは、木にしない
+      blocks.push({ type: 'tree', root: t.root });
+    };
+    // ツリーの根の行(「◆」で始まり、中身がある)/ 枝の行(「-」の並びで始まり、そのあとに中身がある)
+    const asTreeRoot = line => { const m = /^◆\s*(.*)$/.exec(line); return m && m[1] ? m[1] : null; };
+    const asTreeNode = line => { const m = /^([-－−]+)\s*([^-－−\s].*)$/.exec(line); return m ? { depth: m[1].length, text: m[2] } : null; };
+    // 枠の行(「？」「?」「■」で始まり、中身がある)
+    const asNode = line => {
+      const m = /^([？?■])\s*(.*)$/.exec(line);
+      return m && m[2] ? { kind: m[1] === '■' ? 'step' : 'q', text: m[2], branches: [] } : null;
+    };
+    // 答えの行: 行末が「↓」→ 次へ進む / 「→」を含み、後ろに中身がある → そこで終わる
+    const asBranch = line => {
+      if (line.endsWith('↓')) return { kind: 'go', label: line.slice(0, -1).trim() };
+      const m = /^(.*?)(?:→|->)\s*(.+)$/.exec(line);
+      return m ? { kind: 'exit', label: m[1].trim(), text: m[2].trim() } : null;
+    };
     const flushTable = () => {
       if (!tableLines.length) return;
       const raw = tableLines; tableLines = [];
@@ -191,13 +230,45 @@
     };
     text.split(/\r\n|\r|\n/).forEach(raw => {
       const line = raw.trim();
-      if (!line) { flushParagraph(); flushTable(); return; }
-      if (line.startsWith('|')) { flushParagraph(); tableLines.push(line); return; }
+      if (!line) { flushParagraph(); flushTable(); flushFlow(); flushTree(); return; }
+      if (line.startsWith('|')) { flushParagraph(); flushFlow(); flushTree(); tableLines.push(line); return; }
       flushTable();
+      const rootText = asTreeRoot(line);
+      if (rootText) {
+        flushParagraph(); flushFlow(); flushTree();
+        const root = { text: rootText, children: [] };
+        tree = { root, stack: [{ depth: 0, node: root }], raw: [line] };
+        return;
+      }
+      const treeNode = tree && asTreeNode(line);
+      if (treeNode) {
+        const top = tree.stack[tree.stack.length - 1];
+        const depth = Math.min(treeNode.depth, top.depth + 1, 6);   // 1段ずつ。いちばん深くて6段
+        while (tree.stack[tree.stack.length - 1].depth >= depth) tree.stack.pop();
+        const child = { text: treeNode.text, children: [] };
+        tree.stack[tree.stack.length - 1].node.children.push(child);
+        tree.stack.push({ depth, node: child });
+        return;
+      }
+      const node = asNode(line);
+      if (node) {
+        flushParagraph(); flushTree();
+        if (!flow) flow = { nodes: [], raw: [] };
+        flow.nodes.push(node); flow.raw.push(line);
+        return;
+      }
+      const branch = flow && asBranch(line);
+      if (branch) { flow.nodes[flow.nodes.length - 1].branches.push(branch); flow.raw.push(line); return; }
+      flushFlow(); flushTree();
       lines.push(line);
     });
-    flushParagraph(); flushTable();
+    flushParagraph(); flushTable(); flushFlow(); flushTree();
     return blocks;
+  }
+
+  // フローチャートの枠の番号: 1〜20は、丸数字(①〜⑳)。それより大きい数は、ふつうの数字
+  function circledNumber(n) {
+    return Number.isInteger(n) && n >= 1 && n <= 20 ? String.fromCodePoint(0x2460 + n - 1) : String(n);
   }
 
   // ポイント・メモの1行を、「ふつうの文字」と「太字(強調)」に分ける: **で囲んだ部分が、太字。

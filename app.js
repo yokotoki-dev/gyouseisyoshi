@@ -47,7 +47,7 @@
   // 画面にも通信にも触れない関数は、pure.js に置いてある(先に読み込まれる。tests/unit.test.js が単体で検査している)。
   //   shuffleArray / getRounds / getThemeComparator / formatLastAnsweredAt / getBucketBarColumns /
   //   sameCardText / judgeAnswer / parseSearchKeywords / formatSearchHit / splitMemoLinks / buildReportUrl /
-  //   formatThemeDate / getThemeBadge
+  //   formatThemeDate / getThemeBadge / parseTipBlocks / circledNumber(フローチャートの枠の番号)
 
   // ── 3. 状態(メモリ上に持つ値) ──────────────────────
   // ログイン中のユーザー。undefined = まだ確認していない / null = 未ログイン
@@ -1227,6 +1227,55 @@
         table.appendChild(thead); table.appendChild(tbody);
         wrap.appendChild(table);
         $('tip-body').appendChild(wrap);
+        return;
+      }
+      if (block.type === 'tree') {
+        // ツリー図: 入れ子の一覧(ul > li)。線や色は、すべてCSSのクラスで付ける(位置のstyle属性は使わない)。
+        // 根は d0、その下の枝は d1、それより下は、印なし
+        const buildList = (children, depth) => {
+          const ul = document.createElement('ul');
+          children.forEach(child => {
+            const li = document.createElement('li');
+            const label = makeEl('span', 'tree-node' + (depth <= 1 ? ' d' + depth : ''), '');
+            appendBold(label, child.text);
+            li.appendChild(label);
+            if (child.children.length) li.appendChild(buildList(child.children, depth + 1));
+            ul.appendChild(li);
+          });
+          return ul;
+        };
+        const wrap = makeEl('div', 'tip-tree', '');
+        wrap.appendChild(buildList([block.root], 0));
+        $('tip-body').appendChild(wrap);
+        return;
+      }
+      if (block.type === 'flow') {
+        // フローチャート: 枠(質問・手順)を上から下へ並べ、答えの行(ラベル → 結果 / ラベル ↓)を、枠の下に付ける。
+        // 位置の指定(style属性)は使わず、見た目は、すべてCSSのクラスで決める(スマホの幅では、枝を横に並べず、縦に積む)
+        const flow = makeEl('div', 'tip-flow', '');
+        const arrow = (cls, mark) => { const a = makeEl('span', cls, mark); a.setAttribute('aria-hidden', 'true'); return a; };
+        block.nodes.forEach((node, i) => {
+          const box = makeEl('div', 'flow-node ' + (node.kind === 'step' ? 'flow-step' : 'flow-q'), '');
+          box.appendChild(makeEl('span', 'flow-no', circledNumber(i + 1)));
+          const label = makeEl('span', 'flow-text', '');
+          appendBold(label, node.text);
+          box.appendChild(label);
+          flow.appendChild(box);
+          if (node.branches.length) {
+            const list = makeEl('ul', 'flow-br', '');
+            node.branches.forEach(b => {
+              const li = makeEl('li', b.kind === 'go' ? 'go' : 'exit', '');
+              if (b.label) { const chip = makeEl('span', 'flow-chip', ''); appendBold(chip, b.label); li.appendChild(chip); }
+              li.appendChild(arrow('flow-arrow', b.kind === 'go' ? '↓' : '→'));
+              if (b.kind === 'exit') { const res = makeEl('span', 'flow-res', ''); appendBold(res, b.text); li.appendChild(res); }
+              list.appendChild(li);
+            });
+            flow.appendChild(list);
+          }
+          // 「↓」の答えがなければ、そのまま次の枠へ、矢印でつなぐ(一直線の手順)
+          if (i < block.nodes.length - 1 && !node.branches.some(b => b.kind === 'go')) flow.appendChild(arrow('flow-link', '↓'));
+        });
+        $('tip-body').appendChild(flow);
         return;
       }
       // 段落: 改行1つ = 同じ段落の中の改行(<br>)/ 空行 = 次の段落(<p>)。段落の間だけ、間をあける
