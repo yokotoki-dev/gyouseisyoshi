@@ -517,7 +517,7 @@
       headline: `${progress.round}周目`,
       note: progress.round > 1 ? `${progress.round - 1}周目を、終えました` : '1周目の途中です',
       detail: `${progress.round}回以上解いたカード ${progress.doneCards.toLocaleString('en-US')} / ${progress.totalCards.toLocaleString('en-US')}枚`,
-      rule: `全カードの${Math.round(ROUND_COVERAGE * 100)}%以上を正解すると、1周と数えます`
+      rule: `周回数は目安です(全カードの${Math.round(ROUND_COVERAGE * 100)}%以上を正解すると、1周と数えます)`
     };
   }
 

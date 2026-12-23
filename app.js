@@ -1233,7 +1233,7 @@
     canvas.className = 'share-canvas';
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', 'シェアする画像のプレビュー');
-    share.append(btn, status, canvas, makeEl('p', 'record-note', '画像には、周回・延べ枚数・' + streakLabel() + 'のカード・今週の学習日数だけが入ります(問題・解説・ポイントの内容、名前、メールアドレスは、入りません)。'));
+    share.append(btn, status, canvas);
     body.appendChild(share);
     prepareShareImage(progress, cls, act);
   }
