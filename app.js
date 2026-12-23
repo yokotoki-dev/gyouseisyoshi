@@ -119,6 +119,7 @@
   let activeThemeFreeOnly = false;
   let activeThemeSearchIds = null;   // 検索でヒットしていたテーマのID(Set)。null = 検索していない
   let activeThemeSortMode = 'none';
+  let activeThemeOrder = null;       // 一覧からテーマを開いた時点の並び順(テーマIDの配列)。解いて集計が変わっても、「次のテーマへ」の順番は、動かさない
 
   // 閲覧モード(最初から全カード仕分け済みの状態で表示。記録は保存しない)
   let isViewMode = false;
@@ -992,6 +993,8 @@
     activeThemeFreeOnly = currentListFilter === 'free';
     activeThemeSearchIds = searchHits ? new Set(searchHits.keys()) : null;
     activeThemeSortMode = sortMode;
+    activeThemeOrder = null;
+    activeThemeOrder = getActiveThemePool().map(t => t.id);   // この時点の並びを、覚える
     loadTheme(themeId);
   }
 
@@ -1020,8 +1023,15 @@
       if (activeThemeSearchIds && !activeThemeSearchIds.has(t.id)) return false;
       return true;
     });
-    // 一覧画面と同じ基準で並べ替える
-    if (!skipSort && activeThemeSortMode !== 'none') pool.sort(getThemeComparator(activeThemeSortMode, comparatorContext()));
+    if (skipSort) return pool;
+    if (activeThemeOrder) {
+      // 一覧から開いた時点の並びのまま(解いた結果で、順位が入れ替わっても、「次」は、一覧で見えていた順)
+      const rank = new Map(activeThemeOrder.map((id, i) => [id, i]));
+      const rankOf = t => (rank.has(t.id) ? rank.get(t.id) : Infinity);
+      pool.sort((a, b) => (rankOf(a) === rankOf(b) ? 0 : rankOf(a) < rankOf(b) ? -1 : 1));
+    } else if (activeThemeSortMode !== 'none') {
+      pool.sort(getThemeComparator(activeThemeSortMode, comparatorContext()));   // 一覧と同じ基準で並べ替える
+    }
     return pool;
   }
 
