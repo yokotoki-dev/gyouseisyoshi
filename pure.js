@@ -86,6 +86,11 @@
         return new Date(a.lastAnsweredAt) - new Date(b.lastAnsweredAt);
       };
     }
+    if (mode === 'mastery') {
+      // 連続正解をめざすカードが多い順(集計が無いテーマは、最後)。同じ枚数なら、元のテーマ順
+      const rem = t => { const m = getThemeMastery(t); return m ? m.remaining : -1; };
+      return (a, b) => rem(b) - rem(a);
+    }
     if (mode === 'attempts') {
       // 周回数(回答回数 ÷ カード枚数)が少ない順。未挑戦=0が先頭になる
       return (a, b) => getRounds(a) - getRounds(b);
@@ -460,4 +465,152 @@
     }
     if (last < source.length) parts.push({ type: 'text', value: source.slice(last) });
     return parts;
+  }
+
+  // ── 学習の記録(連続正解・周回・学習日数) ──
+  // 何回連続で正解したカードを「連続正解のカード」とするか。画面の文言(「2連続正解」など)も、この数から作る。
+  // 3回にしたいときは、この1か所を変えるだけ(DBの変更は、要らない。DBには、この数を、そのつど渡している)
+  const STREAK_TARGET = 2;
+  function streakLabel(target) { return `${target === undefined ? STREAK_TARGET : target}連続正解`; }
+
+  const WEEKDAY_LABELS = ['月', '火', '水', '木', '金', '土', '日'];
+
+  // 正解した回数ごとの枚数({"0": 3, "2": 5})を、いくつかのテーマぶん、足し合わせる。null・壊れた値は、無視する
+  function mergePassCounts(list) {
+    const out = {};
+    (list || []).forEach(pc => {
+      if (!pc || typeof pc !== 'object') return;
+      Object.keys(pc).forEach(k => {
+        const level = Number(k), cnt = Number(pc[k]);
+        if (!Number.isInteger(level) || level < 0 || !(cnt > 0)) return;
+        out[level] = (out[level] || 0) + cnt;
+      });
+    });
+    return out;
+  }
+
+  // 周回: 全カードを n 回以上、正解したら、n周完了。いまは、(n+1)周目で、その進み具合は、「(n+1)回以上、正解したカード」の割合。
+  // 戻り値: { round(いま何周目か), doneCards(今の周を終えたカード), totalCards, percent(0〜99。全部終えたら、次の周に進むので、100にはならない) } / カードがなければ null
+  function getRoundProgress(passCounts) {
+    const levels = Object.keys(passCounts || {}).map(Number).filter(k => passCounts[k] > 0).sort((a, b) => a - b);
+    if (!levels.length) return null;
+    const total = levels.reduce((s, k) => s + passCounts[k], 0);
+    const n = levels[0];                       // 全カードが、最低でも n 回は、正解している
+    const done = total - passCounts[n];        // それより多く(n+1回以上)正解しているカード
+    return { round: n + 1, doneCards: done, totalCards: total, percent: Math.floor(done * 100 / total) };
+  }
+
+  // 周回の、補足の文(「1周目は、すべて解き終えました」など)
+  function describeRound(progress) {
+    if (!progress) return null;
+    return {
+      headline: `${progress.round}周目`,
+      note: progress.round > 1 ? `${progress.round - 1}周目は、すべて解き終えました` : '1周目の途中です',
+      detail: `${progress.round}回以上解いたカード ${progress.doneCards.toLocaleString('en-US')} / ${progress.totalCards.toLocaleString('en-US')}枚`
+    };
+  }
+
+  // テーマ1つの、連続正解の状況。t: { cardCount, answeredCards, masteredCards }(まだ集計が届いていないときは、null)
+  function getThemeMastery(t) {
+    if (!t || !(t.cardCount > 0)) return null;
+    const mastered = Math.min(t.masteredCards || 0, t.cardCount);
+    return { total: t.cardCount, mastered, remaining: t.cardCount - mastered, complete: mastered >= t.cardCount };
+  }
+
+  // 全体の内訳: 連続正解 / 学習中(解答したが、まだ) / 未着手(一度も解答していない)
+  function classifyCards(themes) {
+    const out = { total: 0, mastered: 0, learning: 0, untouched: 0 };
+    (themes || []).forEach(t => {
+      const m = getThemeMastery(t);
+      if (!m) return;
+      const answered = Math.min(t.answeredCards || 0, m.total);
+      out.total += m.total;
+      out.mastered += m.mastered;
+      out.learning += Math.max(answered - m.mastered, 0);
+      out.untouched += m.total - answered;
+    });
+    return out;
+  }
+
+  // 「連続正解をめざすカードが、いちばん多いテーマ」。開けないテーマ・いま開いているテーマ(exclude)・残りが0のテーマは、選ばない。同じ枚数なら、先に並んでいるほう
+  function pickMostRemainingTheme(themes, opts = {}) {
+    let best = null, bestRemaining = 0;
+    (themes || []).forEach(t => {
+      if (t.id === opts.exclude || isLockedTheme(t, opts.isPremium)) return;
+      const m = getThemeMastery(t);
+      if (m && m.remaining > bestRemaining) { best = t; bestRemaining = m.remaining; }
+    });
+    return best;
+  }
+
+  // 科目(憲法・行政法・民法…)ごとの周回。themes: 集計を載せたテーマ(passCounts, cardCount, category_id) / categories: カテゴリ(sort_order つき)
+  // locked: 開けない(有料の)テーマが、その科目に、含まれるか。progress: 解ける範囲の周回(解けるカードが無いときは null)
+  function summarizeProgressByGroup(themes, categories, isPremium) {
+    const catById = {};
+    (categories || []).forEach(c => { catById[c.id] = c; });
+    const groups = new Map();
+    (themes || []).forEach(t => {
+      const c = catById[t.category_id];
+      if (!c) return;
+      const key = getCategoryGroupKey(c);
+      let g = groups.get(key);
+      if (!g) { g = { key, name: CATEGORY_GROUP_NAMES[key] || 'その他', lists: [], locked: false }; groups.set(key, g); }
+      if (t.passCounts) g.lists.push(t.passCounts);
+      if (isLockedTheme(t, isPremium)) g.locked = true;
+    });
+    return [...groups.values()].sort((a, b) => a.key - b.key)
+      .map(g => ({ key: g.key, name: g.name, locked: g.locked, progress: getRoundProgress(mergePassCounts(g.lists)) }));
+  }
+
+  // 'YYYY-MM-DD' に、日数を足す(日付だけの計算。端末の時刻・夏時間の影響を受けない)
+  function addDays(dateStr, days) {
+    const [y, m, d] = String(dateStr).split('-').map(Number);
+    const t = new Date(Date.UTC(y, m - 1, d + days));
+    const p = n => String(n).padStart(2, '0');
+    return `${t.getUTCFullYear()}-${p(t.getUTCMonth() + 1)}-${p(t.getUTCDate())}`;
+  }
+  // 月曜日(0)〜日曜日(6)
+  function weekdayIndex(dateStr) {
+    const [y, m, d] = String(dateStr).split('-').map(Number);
+    return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+  }
+
+  // 日ごとの解答数(rows: [{ day: 'YYYY-MM-DD', cnt }])から、今日・昨日・今週(月曜はじまり)の学習日数を作る
+  function getActivitySummary(rows, todayStr) {
+    const counts = {};
+    (rows || []).forEach(r => { counts[r.day] = (counts[r.day] || 0) + Number(r.cnt || 0); });
+    const monday = addDays(todayStr, -weekdayIndex(todayStr));
+    const week = WEEKDAY_LABELS.map((label, i) => {
+      const date = addDays(monday, i);
+      const count = counts[date] || 0;
+      return { label, date, count, studied: count > 0, isToday: date === todayStr, isFuture: date > todayStr };
+    });
+    return {
+      today: counts[todayStr] || 0,
+      yesterday: counts[addDays(todayStr, -1)] || 0,
+      week,
+      weekStudied: week.filter(d => d.studied).length,
+      studiedNames: week.filter(d => d.studied).map(d => d.label)
+    };
+  }
+
+  // Xに添える文面
+  function buildShareText(progress) {
+    const head = progress ? `${progress.round}周目 ${progress.percent}%まで進みました。` : 'ヨコトキで、行政書士試験の勉強をしています。';
+    return `${head}\n#行政書士 #行政書士試験 #ヨコトキ`;
+  }
+
+  // 連続正解のカードの、テーマ一覧の表示。集計が無い(null)ときは、出さない
+  function formatMasteryPill(t) {
+    const m = getThemeMastery(t);
+    if (!m) return null;
+    return m.complete ? { text: `✓ ${m.total}/${m.total} すべて`, complete: true } : { text: `${streakLabel()} ${m.mastered}/${m.total}`, complete: false };
+  }
+
+  // 連続正解のカードを、取りのぞく(「連続正解をめざすカードだけ解く」)。streaks: { カードID: 連続正解の数 }(解答のないカードは、無い)
+  function getMasteredIds(streaks, target) {
+    const need = Math.max(target === undefined ? STREAK_TARGET : target, 1);
+    const out = new Set();
+    Object.keys(streaks || {}).forEach(id => { if (streaks[id] >= need) out.add(id); });
+    return out;
   }

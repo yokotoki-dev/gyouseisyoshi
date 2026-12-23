@@ -186,6 +186,7 @@
     padding: 0;
   }
   .sort-toggle-btn.active { color: var(--primary-light); font-weight: 600; }
+  .sort-toggle-btn { text-align: left; }
   .practice-top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
   .back-link {
     background: none;
@@ -494,3 +495,97 @@
   /* バーを出している間、ページの一番下のボタンが、バーに隠れないよう、余白を足す */
   body.has-bucket-bar .app { padding-bottom: calc(var(--bucket-bar-h, 0px) + 40px); }
   @media (prefers-reduced-motion: reduce) { .bucket-bar-chip.wrong-flash { animation: none; } .bucket-bar { transition: none; } }
+
+  /* ── 学習の記録 ── */
+  /* hidden属性が、display指定に負けないように(下の部品は、display を指定しているため) */
+  .record-entry[hidden], .focus-row[hidden], .focus-done[hidden], .record-share-status[hidden], #sort-mastery-btn[hidden] { display: none; }
+
+  /* ホームの入口(一覧の上の、小さなカード) */
+  .record-entry {
+    display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; text-align: left; width: 100%;
+    margin: 0 0 14px; padding: 12px 14px; background: var(--card-bg); border: 1px solid var(--primary-light);
+    box-shadow: 0 0 0 1px var(--primary-light) inset; border-radius: 10px; color: var(--ink); font: inherit; cursor: pointer;
+  }
+  .record-entry-label { grid-column: 1; font-size: 12px; color: var(--muted); }
+  .record-entry-main { grid-column: 1; font-size: 20px; font-weight: 700; color: var(--primary); line-height: 1.3; }
+  .record-entry-sub { grid-column: 1; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .record-entry-arrow { grid-column: 2; grid-row: 1 / span 3; color: var(--primary-light); font-size: 22px; font-weight: 700; }
+
+  /* テーマ一覧の、連続正解の表示(テーマ名の下に、小さく) */
+  .theme-link.has-sub { flex-wrap: wrap; }
+  .theme-link.has-sub .theme-link-main { flex: 1 1 0; min-width: 0; }
+  .theme-link.has-sub .theme-link-right { flex: none; }
+  .theme-link-sub { flex-basis: 100%; margin-top: 6px; }
+  .mastery-pill { display: inline-block; font-size: 11px; line-height: 1.4; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--border); background: #faf7f0; color: var(--primary); font-weight: 700; white-space: nowrap; }
+  .mastery-pill.complete { background: #eaf3ea; border-color: #9bbf9b; color: #2f6b2f; }
+
+  /* 記録画面 */
+  .record-title { font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif; font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  .record-sub { font-size: 12px; color: var(--muted); margin: 0 0 14px; }
+  .record-empty { color: var(--muted); font-size: 14px; }
+  .record-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .record-mastery { border-color: var(--primary-light); box-shadow: 0 0 0 1px var(--primary-light) inset; }
+  .record-card-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .record-card-note { color: var(--muted); text-align: right; }
+  .record-round { display: flex; align-items: baseline; gap: 12px; margin-top: 4px; color: var(--primary); }
+  .record-round-no { font-size: 32px; font-weight: 700; }
+  .record-round-no small { font-size: 15px; }
+  .record-pct { font-size: 24px; font-weight: 700; }
+  .record-pct small { font-size: 13px; color: var(--muted); margin-left: 2px; }
+  .record-bar { height: 10px; background: #ece7db; border-radius: 999px; overflow: hidden; margin: 8px 0 6px; }
+  .record-bar i { display: block; height: 100%; background: var(--primary-light); border-radius: 999px; }
+  .record-detail { margin: 0; font-size: 11px; color: var(--muted); }
+  .record-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .record-tile { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .record-tile-k { font-size: 12px; color: var(--muted); }
+  .record-tile-v { display: block; font-size: 26px; font-weight: 700; color: var(--primary); line-height: 1.2; overflow-wrap: anywhere; }
+  .record-tile-v small { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 2px; }
+  .record-tile-n { font-size: 11px; color: var(--muted); min-height: 1em; }
+  .record-count { display: block; font-size: 24px; font-weight: 700; color: var(--primary); margin-top: 2px; }
+  .record-count small { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .record-stack { display: flex; height: 12px; border-radius: 999px; overflow: hidden; margin: 8px 0 6px; background: #ece7db; }
+  .record-stack i { display: block; height: 100%; }
+  .seg-m { background: var(--primary-light); }
+  .seg-l { background: #e0b867; }
+  .seg-u { background: #ece7db; border: 1px solid #cfc8b8; }
+  .record-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); }
+  .record-legend b { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; }
+  .record-remaining { font-size: 13px; margin: 12px 0 8px; }
+  .record-cta {
+    display: block; width: 100%; padding: 12px 14px; background: var(--primary); color: #fff; border: 0; border-radius: 8px;
+    font: inherit; font-size: 14px; font-weight: 700; text-align: left; line-height: 1.5; cursor: pointer; margin-top: 8px;
+  }
+  .record-cta small { display: block; font-size: 12px; font-weight: 500; opacity: .85; }
+  .record-heading { font-size: 13px; font-weight: 700; color: var(--primary); margin: 14px 0 6px; }
+  .record-group-row { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 5px 0; }
+  .record-group-name { width: 96px; flex: none; overflow-wrap: anywhere; }
+  .record-group-row .record-bar { flex: 1; margin: 0; min-width: 40px; }
+  .record-group-round { width: 46px; text-align: right; font-weight: 700; flex: none; }
+  .record-group-pct { width: 40px; text-align: right; color: var(--primary); flex: none; }
+  .record-lock { display: inline-block; margin-left: 4px; font-size: 11px; line-height: 1.4; padding: 0 7px; border-radius: 999px; color: var(--notice); background: var(--notice-bg); border: 1px solid var(--notice); }
+  .record-note { font-size: 11px; color: var(--muted); margin: 8px 0; line-height: 1.6; }
+  .record-share { margin-top: 14px; }
+  .record-share-btn { display: block; width: 100%; padding: 12px; background: #111; color: #fff; border: 0; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .record-share-status { font-size: 12px; color: var(--primary); margin: 8px 0 0; }
+  .share-canvas { display: block; width: 100%; height: auto; margin-top: 10px; border-radius: 10px; border: 1px solid var(--border); }
+
+  /* テーマの中の、「めざすカードだけ解く」スイッチと、解き終わりの案内 */
+  .focus-row { margin-bottom: 14px; }
+  .focus-switch {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; text-align: left; font: inherit; color: var(--ink);
+    background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; cursor: pointer;
+  }
+  .focus-switch.on { border-color: var(--primary-light); box-shadow: 0 0 0 1px var(--primary-light) inset; }
+  .focus-switch-text { display: flex; flex-direction: column; min-width: 0; }
+  .focus-switch-title { font-size: 14px; font-weight: 700; color: var(--primary); overflow-wrap: anywhere; }
+  .focus-switch-sub { font-size: 12px; color: var(--muted); }
+  .focus-switch-knob { margin-left: auto; flex: none; position: relative; width: 44px; height: 26px; border-radius: 999px; background: #cfc8b8; transition: background .15s; }
+  .focus-switch-knob::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .focus-switch.on .focus-switch-knob { background: var(--primary-light); }
+  .focus-switch.on .focus-switch-knob::after { left: 21px; }
+  .focus-done { background: #fff; border: 1px solid #9bbf9b; border-radius: 12px; padding: 16px 14px; margin: 14px 0; text-align: center; }
+  .focus-done-title { margin: 0 0 4px; font-size: 17px; font-weight: 700; color: #2f6b2f; overflow-wrap: anywhere; }
+  .focus-done-sub { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+  .focus-done .record-cta { text-align: left; }
+  .focus-done-btn { display: block; width: 100%; padding: 11px; margin-top: 8px; background: #fff; color: var(--ink); border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 14px; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .focus-switch-knob, .focus-switch-knob::after { transition: none; } }

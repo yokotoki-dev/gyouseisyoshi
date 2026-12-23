@@ -47,7 +47,9 @@
   // 画面にも通信にも触れない関数は、pure.js に置いてある(先に読み込まれる。tests/unit.test.js が単体で検査している)。
   //   shuffleArray / getRounds / getThemeComparator / formatLastAnsweredAt / getBucketBarColumns /
   //   sameCardText / judgeAnswer / parseSearchKeywords / formatSearchHit / splitMemoLinks / buildReportUrl /
-  //   formatThemeDate / getThemeBadge / parseTipBlocks / circledNumber(フローチャートの枠の番号)
+  //   formatThemeDate / getThemeBadge / parseTipBlocks / circledNumber(フローチャートの枠の番号) /
+  //   学習の記録: STREAK_TARGET / streakLabel / mergePassCounts / getRoundProgress / describeRound / getThemeMastery / classifyCards /
+  //   pickMostRemainingTheme / summarizeProgressByGroup / getActivitySummary / buildShareText / formatMasteryPill / getMasteredIds
 
   // ── 3. 状態(メモリ上に持つ値) ──────────────────────
   // ログイン中のユーザー。undefined = まだ確認していない / null = 未ログイン
@@ -69,6 +71,8 @@
   let searchMessage = '';            // 検索中・失敗・入力のしかたの案内(結果が出ているときは、空)
   let searchSeq = 0;                 // 検索のたびに増やす番号(遅れて届いた古い結果を、捨てるため)
   let searchTimer = null;
+  let progressReady = false;         // 学習の記録の集計(DBの関数)を、取得できたか。取得できないとき(関数が未作成・通信の失敗)は、新しい表示を、出さない
+  let activityRows = null;           // 日ごとの解答数(今日・昨日・今週の学習日数のもと)。null = 取得できていない
 
   // 問題画面
   let currentThemeId = null;
@@ -83,6 +87,12 @@
   let openBubbleQuestionId = null;   // 今、吹き出しを開いている、カードのquestion_id
   let bucketBarObserver = null;      // 固定バーを出すかの判定に使う、バケツ名の可視判定
   let bucketTitleVisible = {};       // バケツID → バケツ名(タイトル)が、画面内に完全に見えているか
+  let allQuestions = [];             // このテーマの全カード(「めざすカードだけ」で絞る前)
+  let masteredIds = new Set();       // このテーマの、連続正解のカード(テーマを開いた時点)
+  let cardProgressKnown = false;     // カードごとの進み具合を、取得できたか(できないときは、スイッチを出さない)
+  let focusMode = false;             // 「連続正解をめざすカードだけ解く」が、ONか
+  let focusOnNextLoad = false;       // 次に開くテーマを、ONで始めるか(記録画面のボタンから入るとき)
+  let wrongThisSession = new Set();  // このテーマを開いてから、間違えたことのあるカードID(やり直しの正解を、1回目の正解と区別するため)
 
   // テーマごとのメモ
   let memoThemeId = null;            // いま、メモを表示しているテーマ(null = メモを出していない)
@@ -182,6 +192,7 @@
         viewMode: isViewMode,
         order: locked ? [] : currentQuestions.map(q => q.id),   // ロック画面のときは、前のテーマのカードが残っているので、覚えない
         sorted: locked || isViewMode ? [] : [...sortedIds],
+        focus: !locked && !isViewMode && focusMode,
         ts: Date.now()
       }));
     } catch (e) { /* 覚えられなくても、学習は、続けられる */ }
@@ -277,7 +288,8 @@
     //  読み込み直すと、読み込み直しからの復帰で戻した、並び順と仕分け済みのカードが、消えてしまう)
     if (currentThemeId && !$('practice-view').hidden && themeLoadedForUserId !== userId) loadTheme(currentThemeId, { keepLock: true });
     loadUserProgress().then(() => {
-      if ($('list-view').hidden === false) applyListFilter();
+      if (!$('record-view').hidden && !masteryFeatureOn()) showListView();   // 記録画面を開いたまま、ログアウトしたとき
+      else if ($('list-view').hidden === false) applyListFilter();
     });
   });
 
@@ -347,7 +359,11 @@
           accuracy: null,
           attemptCount: 0,
           lastAnsweredAt: null,
-          questionCount: questionCountById[t.id] || 0
+          questionCount: questionCountById[t.id] || 0,
+          cardCount: 0,          // 解けるカードの枚数(学習の記録の集計。DBの関数が使えないときは、0のまま)
+          answeredCards: 0,      // 1回でも解答したカード
+          masteredCards: 0,      // 連続正解のカード
+          passCounts: null       // 正解した回数ごとのカード枚数(周回のもと)
         }));
     });
     await loadUserProgress();
@@ -365,7 +381,13 @@
         t.accuracy = null;
         t.attemptCount = 0;
         t.lastAnsweredAt = null;
+        t.cardCount = 0;
+        t.answeredCards = 0;
+        t.masteredCards = 0;
+        t.passCounts = null;
       });
+      progressReady = false;
+      activityRows = null;
       return;
     }
     if (!themeSequence.length) return;
@@ -373,16 +395,28 @@
     const [
       { data: bookmarks, error: bookmarkErr },
       { data: accuracyRows, error: accuracyErr },
-      { data: noteRows, error: noteErr }
+      { data: noteRows, error: noteErr },
+      { data: summaryRows, error: summaryErr },
+      { data: dailyRows, error: dailyErr }
     ] = await Promise.all([
       supabaseClient.from('user_bookmarks').select('theme_id').eq('user_id', user.id),
       supabaseClient.from('user_theme_accuracy').select('theme_id, total, correct, last_answered_at').eq('user_id', user.id),
       supabaseClient.from('user_theme_notes').select('theme_id').eq('user_id', user.id),   // メモがあるテーマ(中身は、取らない)
+      // 学習の記録の集計(migration-progress.sql)。「何回連続で正解したら、連続正解か」は、アプリの定数を、そのまま渡す
+      supabaseClient.rpc('get_progress_summary', { target: STREAK_TARGET }),
+      supabaseClient.rpc('get_daily_counts', { tz: getTimeZone(), days: 14 }),
       fetchPremiumStatus(user)
     ]);
     if (bookmarkErr) console.error('ブックマーク取得エラー:', bookmarkErr);
     if (accuracyErr) console.error('正答率取得エラー:', accuracyErr);
     if (noteErr) console.error('メモ一覧の取得エラー:', noteErr);
+    // 集計が取れないとき(SQLが、まだ流されていない・通信の失敗)でも、一覧・出題は、これまで通り動く(学習の記録の表示だけ、出さない)
+    if (summaryErr) console.warn('学習の記録の集計を取得できませんでした(表示しません):', summaryErr.message);
+    if (dailyErr) console.warn('日ごとの解答数を取得できませんでした:', dailyErr.message);
+    progressReady = !summaryErr && Array.isArray(summaryRows);
+    activityRows = !dailyErr && Array.isArray(dailyRows) ? dailyRows : null;
+    const summaryById = {};
+    (progressReady ? summaryRows : []).forEach(r => { summaryById[r.theme_id] = r; });
 
     const bookmarkedThemeIds = new Set((bookmarks || []).map(b => b.theme_id));
     const memoThemeIds = new Set((noteRows || []).map(r => r.theme_id));
@@ -398,7 +432,17 @@
       t.attemptCount = total;
       t.accuracy = total > 0 ? correct / total : null; // 未挑戦はnull
       t.lastAnsweredAt = stats?.last_answered_at || null; // 未挑戦はnull
+      const sum = summaryById[t.id];
+      t.cardCount = sum ? Number(sum.card_count) || 0 : 0;
+      t.answeredCards = sum ? Number(sum.answered_cards) || 0 : 0;
+      t.masteredCards = sum ? Number(sum.mastered_cards) || 0 : 0;
+      t.passCounts = sum && sum.pass_counts && typeof sum.pass_counts === 'object' ? sum.pass_counts : null;
     });
+  }
+
+  // 端末のタイムゾーン(日ごとの解答数を、端末の日付で数えるため)
+  function getTimeZone() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; }
   }
 
   async function ensureThemeSequence() {
@@ -553,6 +597,9 @@
   function renderThemeList() {
     const el = $('theme-list');
     el.innerHTML = '';
+    // 学習の記録の入口と、並べ替えのボタンは、ログイン・集計の状態に合わせて、そのつど整える
+    updateSortButtons();
+    renderRecordEntry();
     const filtered = getFilteredThemes();
     updateSearchStatus(filtered.length);
 
@@ -613,6 +660,9 @@
       rightText = getRecommendReason(t, Date.now());
     } else if (sortMode === 'lastAnswered') {
       rightText = formatLastAnsweredAt(t.lastAnsweredAt);
+    } else if (sortMode === 'mastery') {
+      const m = getThemeMastery(t);
+      rightText = !m ? '' : m.complete ? 'すべて達成' : `あと${m.remaining}枚`;
     } else if (sortMode === 'attempts') {
       if (!t.attemptCount) rightText = '未挑戦';
       else rightText = t.questionCount > 0 ? `${getRounds(t).toFixed(1)}回` : `${t.attemptCount}回回答`;
@@ -655,6 +705,14 @@
     const right = makeEl('span', 'theme-link-right');
     right.append(makeEl('span', 'theme-link-accuracy', rightText), makeEl('span', 'theme-link-arrow', '→'));
     link.append(main, right);
+    // 連続正解のカードの数(ログイン後。集計が取れているテーマだけ)
+    const pill = masteryFeatureOn() ? formatMasteryPill(t) : null;
+    if (pill) {
+      link.classList.add('has-sub');
+      const sub = makeEl('span', 'theme-link-sub');
+      sub.appendChild(makeEl('span', 'mastery-pill' + (pill.complete ? ' complete' : ''), pill.text));
+      link.appendChild(sub);
+    }
     if (hit) {
       link.classList.add('has-hit');
       link.appendChild(makeEl('span', 'theme-link-hit', formatSearchHit(hit)));
@@ -825,14 +883,24 @@
     { id: 'sort-recommend-btn', mode: 'recommend',    label: 'おすすめ順に並べ替え' },
     { id: 'sort-toggle-btn',    mode: 'accuracy',     label: '正答率が低い順に並べ替え' },
     { id: 'sort-by-date-btn',   mode: 'lastAnswered', label: '最終回答日が古い順に並べ替え' },
-    { id: 'sort-by-count-btn',  mode: 'attempts',     label: '回答回数が少ない順に並べ替え' }
+    { id: 'sort-by-count-btn',  mode: 'attempts',     label: '回答回数が少ない順に並べ替え' },
+    { id: 'sort-mastery-btn',   mode: 'mastery',      label: `${streakLabel()}をめざすカードが多い順に並べ替え` }
   ];
 
+  // 学習の記録の表示を出せるか(ログイン中で、DBの集計が取れている)
+  function masteryFeatureOn() {
+    return !!currentUser && progressReady;
+  }
+
   function updateSortButtons() {
+    // 集計を使う並べ替えは、使えないとき、ボタンごと隠す(選んだまま使えなくなったときは、テーマ順に戻す)
+    if (sortMode === 'mastery' && !masteryFeatureOn()) sortMode = 'none';
+    if (activeThemeSortMode === 'mastery' && !masteryFeatureOn()) activeThemeSortMode = 'none';
     SORT_BUTTONS.forEach(({ id, mode, label }) => {
       const btn = $(id);
       btn.classList.toggle('active', sortMode === mode);
       btn.textContent = sortMode === mode ? 'テーマ順に戻す' : label;
+      if (mode === 'mastery') btn.hidden = !masteryFeatureOn();
     });
   }
 
@@ -882,6 +950,7 @@
 
   function openTheme(themeId) {
     $('list-view').hidden = true;
+    $('record-view').hidden = true;
     $('practice-view').hidden = false;
     updateModeBadges();
     updateShuffleToggleButton();
@@ -901,6 +970,7 @@
     hideMemo();
     hideBucketBar();
     $('practice-view').hidden = true;
+    $('record-view').hidden = true;
     $('list-view').hidden = false;
     // 問題画面で解答した内容(正答率・ブックマーク・メモ)を一覧に反映し直す
     await savingMemo;
@@ -960,6 +1030,316 @@
     $('recommend-reason').hidden = !text;
   }
 
+  // ── 5b. 学習の記録 ──────────────────────────────
+  // 集計は、DBの関数(migration-progress.sql)が行い、loadUserProgress が themeSequence に載せている。ここは、その表示。
+  // 数字は、ログインしている本人のものだけ(RLSで、他人の分は、そもそも返らない)。解ける範囲(無料の人は、無料の範囲)で数える。
+  function getOverallProgress() {
+    return masteryFeatureOn() ? getRoundProgress(mergePassCounts(themeSequence.map(t => t.passCounts))) : null;
+  }
+  function getTotalAnswers() {
+    return themeSequence.reduce((sum, t) => sum + (t.attemptCount || 0), 0);
+  }
+  const fmt = n => Number(n).toLocaleString('en-US');
+
+  // ホームの入口(一覧の上の、小さなカード)。ログイン中で、集計が取れているときだけ出す
+  function renderRecordEntry() {
+    const btn = $('record-entry');
+    const progress = getOverallProgress();
+    btn.hidden = !progress;
+    if (!progress) return;
+    const act = activityRows ? getActivitySummary(activityRows, todayDateString()) : null;
+    const sub = [`解答 延べ${fmt(getTotalAnswers())}枚`];
+    if (act) sub.push(`今日 ${fmt(act.today)}枚`, `今週 ${act.weekStudied}日`);
+    btn.replaceChildren(
+      makeEl('span', 'record-entry-label', '学習の記録'),
+      makeEl('span', 'record-entry-main', `${progress.round}周目 ・ ${progress.percent}%`),
+      makeEl('span', 'record-entry-sub', sub.join(' ・ ')),
+      makeEl('span', 'record-entry-arrow', '›')
+    );
+    btn.querySelector('.record-entry-arrow').setAttribute('aria-hidden', 'true');
+  }
+
+  function recordBar(percent, extraClass) {
+    const bar = makeEl('div', 'record-bar' + (extraClass ? ' ' + extraClass : ''));
+    const fill = document.createElement('i');
+    fill.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+    bar.appendChild(fill);
+    return bar;
+  }
+  // 数字の後ろに、小さい単位を付ける(例: 1,980 + 枚)
+  function bigNumber(className, number, unit) {
+    const el = makeEl('span', className, number);
+    if (unit) el.appendChild(makeEl('small', '', unit));
+    return el;
+  }
+
+  function renderRecordView() {
+    const body = $('record-body');
+    body.replaceChildren();
+    const progress = getOverallProgress();
+    if (!progress) {
+      body.appendChild(makeEl('p', 'record-empty', '表示できる記録が、まだありません。'));
+      return;
+    }
+    const act = activityRows ? getActivitySummary(activityRows, todayDateString()) : null;
+    const desc = describeRound(progress);
+
+    // 周回
+    const round = makeEl('section', 'record-card');
+    const head = makeEl('div', 'record-card-head');
+    head.append(makeEl('b', '', '周回'), makeEl('span', 'record-card-note', desc.note));
+    const main = makeEl('div', 'record-round');
+    const roundNo = makeEl('span', 'record-round-no', String(progress.round));
+    roundNo.appendChild(makeEl('small', '', '周目'));
+    roundNo.id = 'record-round';
+    const pct = makeEl('span', 'record-pct', String(progress.percent));
+    pct.appendChild(makeEl('small', '', '%'));
+    pct.id = 'record-pct';
+    main.append(roundNo, pct);
+    round.append(head, main, recordBar(progress.percent), makeEl('p', 'record-detail', desc.detail));
+    body.appendChild(round);
+
+    // 延べ枚数・今週の学習日数
+    const tiles = makeEl('div', 'record-tiles');
+    const t1 = makeEl('div', 'record-tile');
+    t1.append(makeEl('div', 'record-tile-k', '解答したカード(延べ)'), bigNumber('record-tile-v', fmt(getTotalAnswers()), '枚'),
+      makeEl('div', 'record-tile-n', act ? `今日 ${fmt(act.today)}枚 ・ 昨日 ${fmt(act.yesterday)}枚` : ''));
+    const t2 = makeEl('div', 'record-tile');
+    t2.append(makeEl('div', 'record-tile-k', '今週の学習日数'), bigNumber('record-tile-v', act ? String(act.weekStudied) : '―', '日 / 7日'),
+      makeEl('div', 'record-tile-n', act ? (act.weekStudied ? act.studiedNames.join('・') : 'まだ、ありません') : '取得できませんでした'));
+    t1.id = 'record-total'; t2.id = 'record-week';
+    tiles.append(t1, t2);
+    body.appendChild(tiles);
+
+    // 連続正解のカード
+    const mastery = makeEl('section', 'record-card record-mastery');
+    mastery.id = 'record-mastery';
+    const cls = classifyCards(themeSequence);
+    const mHead = makeEl('div', 'record-card-head');
+    mHead.append(makeEl('b', '', `${streakLabel()}のカード`), makeEl('span', 'record-card-note', `1回目で、${STREAK_TARGET}回続けて正解`));
+    mastery.appendChild(mHead);
+    mastery.appendChild(bigNumber('record-count', fmt(cls.mastered), ` 枚 / ${fmt(cls.total)}枚`));
+    const stack = makeEl('div', 'record-stack');
+    [['m', cls.mastered], ['l', cls.learning]].forEach(([k, n]) => {
+      const seg = document.createElement('i');
+      seg.className = 'seg-' + k;
+      seg.style.width = `${cls.total ? n * 100 / cls.total : 0}%`;
+      stack.appendChild(seg);
+    });
+    mastery.appendChild(stack);
+    const legend = makeEl('div', 'record-legend');
+    [['m', `${streakLabel()} ${fmt(cls.mastered)}`], ['l', `学習中 ${fmt(cls.learning)}`], ['u', `未着手 ${fmt(cls.untouched)}`]].forEach(([k, text]) => {
+      const item = makeEl('span', '');
+      item.append(makeEl('b', 'seg-' + k), document.createTextNode(text));
+      legend.appendChild(item);
+    });
+    mastery.appendChild(legend);
+    const remaining = cls.total - cls.mastered;
+    const target = pickMostRemainingTheme(themeSequence, { isPremium: isPremiumUser });
+    if (remaining > 0) {
+      const line = makeEl('p', 'record-remaining');
+      line.append(makeEl('b', '', `${streakLabel()}をめざすカード ${fmt(remaining)}枚`), document.createTextNode(' が、残っています'));
+      mastery.appendChild(line);
+      if (target) {
+        const cta = makeEl('button', 'record-cta');
+        cta.type = 'button';
+        cta.id = 'record-cta';
+        const m = getThemeMastery(target);
+        cta.append(document.createTextNode(`${streakLabel()}をめざすカードが、いちばん多いテーマを解く`),
+          makeEl('small', '', `${target.title}(${target.categoryName}) ・ ${fmt(m.remaining)}枚が残り`));
+        cta.addEventListener('click', () => { focusOnNextLoad = true; openTheme(target.id); });
+        mastery.appendChild(cta);
+      }
+    } else {
+      mastery.appendChild(makeEl('p', 'record-remaining', `すべてのカードが、${streakLabel()}です`));
+    }
+    body.appendChild(mastery);
+
+    // 科目ごとの周回
+    const groups = summarizeProgressByGroup(themeSequence, categoryList, isPremiumUser).filter(g => g.progress || g.locked);
+    if (groups.length) {
+      body.appendChild(makeEl('h3', 'record-heading', '分野ごとの周回'));
+      const box = makeEl('section', 'record-card record-groups');
+      box.id = 'record-groups';
+      groups.forEach(g => {
+        const row = makeEl('div', 'record-group-row');
+        const name = makeEl('span', 'record-group-name', g.name);
+        if (g.locked) name.appendChild(makeEl('span', 'record-lock', '有料'));
+        const pr = g.progress || { round: 1, percent: 0 };
+        row.append(name, recordBar(pr.percent), makeEl('span', 'record-group-round', `${pr.round}周目`), makeEl('span', 'record-group-pct', `${pr.percent}%`));
+        box.appendChild(row);
+      });
+      body.appendChild(box);
+      if (!isPremiumUser && groups.some(g => g.locked)) body.appendChild(makeEl('p', 'record-note', '「有料」の分野は、購入すると、同じ場所に進み具合が出ます。全体の周回は、いま解ける範囲で数えています。'));
+    }
+
+    // シェア
+    const share = makeEl('div', 'record-share');
+    const btn = makeEl('button', 'record-share-btn', '𝕏 に画像をシェア');
+    btn.type = 'button';
+    btn.id = 'record-share-btn';
+    btn.addEventListener('click', onShareClick);
+    const status = makeEl('p', 'record-share-status');
+    status.id = 'record-share-status';
+    status.setAttribute('role', 'status');
+    status.hidden = true;
+    const canvas = document.createElement('canvas');
+    canvas.id = 'share-canvas';
+    canvas.className = 'share-canvas';
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'シェアする画像のプレビュー');
+    share.append(btn, status, canvas, makeEl('p', 'record-note', '画像には、周回・延べ枚数・' + streakLabel() + 'のカード・今週の学習日数だけが入ります(問題・解説・ポイントの内容、名前、メールアドレスは、入りません)。'));
+    body.appendChild(share);
+    prepareShareImage(progress, cls, act);
+  }
+
+  async function showRecordView() {
+    if (!masteryFeatureOn()) return;
+    $('list-view').hidden = true;
+    $('practice-view').hidden = true;
+    $('record-view').hidden = false;
+    window.scrollTo(0, 0);
+    renderRecordView();                      // いま持っている数字で、すぐ表示する
+    await loadUserProgress();                // 直前の解答を、反映し直す
+    if (!$('record-view').hidden) {
+      if (!masteryFeatureOn()) { showListView(); return; }
+      renderRecordView();
+    }
+  }
+
+  // ── シェア用の画像(端末の中で、canvasに描く。サーバーには、何も送らない) ──
+  const SHARE_W = 1200, SHARE_H = 675;
+  const SHARE_SERIF = '"Hiragino Mincho ProN", "Noto Serif CJK JP", "Yu Mincho", serif';
+  const SHARE_SANS = '"Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic", sans-serif';
+  let shareBlob = null;       // 描いた画像(PNG)。ボタンを押した、その場で渡せるよう、先に作っておく
+  let shareProgress = null;   // 画像のもとになった周回(文面に使う)
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawShareImage(canvas, data) {
+    canvas.width = SHARE_W;
+    canvas.height = SHARE_H;
+    const ctx = canvas.getContext('2d');
+    const text = (str, x, y, font, color, align, alpha) => {
+      ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+      ctx.fillText(str, x, y);
+      ctx.globalAlpha = 1;
+      return ctx.measureText(str).width;
+    };
+    // 背景と、かざりの円
+    ctx.fillStyle = '#1c2e4a';
+    ctx.fillRect(0, 0, SHARE_W, SHARE_H);
+    ctx.globalAlpha = 0.55; ctx.fillStyle = '#2f4870';
+    ctx.beginPath(); ctx.arc(1110, 90, 230, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    // ロゴ
+    const logoW = text('ヨコトキ', 72, 96, `600 44px ${SHARE_SERIF}`, '#ffffff');
+    text('行政書士試験 仕分け学習', 72 + logoW + 18, 96, `500 20px ${SHARE_SANS}`, '#ffffff', 'left', 0.75);
+    // 周目と進み具合
+    const roundW = text(String(data.progress.round), 72, 305, `700 150px ${SHARE_SERIF}`, '#ffffff');
+    const unitW = text('周目', 72 + roundW + 6, 305, `700 60px ${SHARE_SERIF}`, '#ffffff');
+    const pctX = 72 + roundW + 6 + unitW + 30;
+    const pctW = text(String(data.progress.percent), pctX, 305, `700 84px ${SHARE_SANS}`, '#ffffff');
+    text('%', pctX + pctW + 2, 305, `500 40px ${SHARE_SANS}`, '#ffffff', 'left', 0.8);
+    // バー
+    ctx.fillStyle = '#3a5078'; roundRect(ctx, 72, 350, 1056, 22, 11); ctx.fill();
+    if (data.progress.percent > 0) { ctx.fillStyle = '#f4efe3'; roundRect(ctx, 72, 350, Math.max(22, 1056 * data.progress.percent / 100), 22, 11); ctx.fill(); }
+    text(data.note, 72, 408, `500 22px ${SHARE_SANS}`, '#ffffff', 'left', 0.8);
+    // 3つの数字
+    const k1 = '解答したカード(延べ)', k2 = `${streakLabel()}のカード`, k3 = '今週の学習日数';
+    ctx.font = `500 22px ${SHARE_SANS}`;
+    const col2 = 72 + Math.max(ctx.measureText(k1).width, 200) + 48;
+    const col3 = col2 + Math.max(ctx.measureText(k2).width, 200) + 48;
+    text(k1, 72, 478, `500 22px ${SHARE_SANS}`, '#ffffff', 'left', 0.78);
+    text(k2, col2, 478, `500 22px ${SHARE_SANS}`, '#ffffff', 'left', 0.78);
+    text(k3, col3, 478, `500 22px ${SHARE_SANS}`, '#ffffff', 'left', 0.78);
+    const v1 = text(fmt(data.totalAnswers), 72, 548, `700 56px ${SHARE_SANS}`, '#ffffff');
+    text('枚', 72 + v1 + 4, 548, `500 26px ${SHARE_SANS}`, '#ffffff', 'left', 0.85);
+    const v2 = text(fmt(data.mastered), col2, 548, `700 56px ${SHARE_SANS}`, '#ffffff');
+    text('枚', col2 + v2 + 4, 548, `500 26px ${SHARE_SANS}`, '#ffffff', 'left', 0.85);
+    // 今週の7日(解答した日は、塗る)
+    (data.week || WEEKDAY_LABELS.map(label => ({ label, studied: false }))).forEach((d, i) => {
+      const x = col3 + i * 54, y = 500;
+      if (d.studied) { ctx.fillStyle = '#f4efe3'; roundRect(ctx, x, y, 44, 44, 10); ctx.fill(); }
+      else { ctx.strokeStyle = '#4b6491'; ctx.lineWidth = 2; roundRect(ctx, x + 1, y + 1, 42, 42, 9); ctx.stroke(); }
+      text(d.label, x + 22, y + 31, `${d.studied ? 700 : 500} 24px ${SHARE_SANS}`, d.studied ? '#1c2e4a' : '#ffffff', 'center');
+    });
+    // 下の行
+    text('混同しやすい論点を、横に並べて整理する', 72, 636, `500 22px ${SHARE_SANS}`, '#ffffff', 'left', 0.85);
+    text(data.host, 1128, 636, `500 22px ${SHARE_SANS}`, '#ffffff', 'right', 0.85);
+  }
+
+  function prepareShareImage(progress, cls, act) {
+    shareBlob = null;
+    shareProgress = progress;
+    const canvas = $('share-canvas');
+    if (!canvas || !canvas.getContext) return;
+    const desc = describeRound(progress);
+    try {
+      drawShareImage(canvas, {
+        progress,
+        note: desc.note,
+        totalAnswers: getTotalAnswers(),
+        mastered: cls.mastered,
+        week: act ? act.week : null,
+        host: location.host || 'yokotoki'
+      });
+      canvas.toBlob(b => { shareBlob = b; }, 'image/png');
+    } catch (e) {
+      console.warn('シェア画像を描けませんでした:', e);
+    }
+  }
+
+  function setShareStatus(text) {
+    const el = $('record-share-status');
+    if (!el) return;
+    el.textContent = text;
+    el.hidden = !text;
+  }
+
+  // 「Xに画像をシェア」。スマホ(画像つきの共有に対応している端末)では、共有メニューを開く。
+  // それ以外(主にパソコン)では、画像を保存して、Xの投稿画面を開く(Xの仕組み上、投稿画面に、画像を直接つけられないため)
+  function onShareClick() {
+    const pageUrl = location.origin && location.origin !== 'null' ? location.origin + '/' : '';
+    const text = buildShareText(shareProgress);
+    const file = shareBlob ? new File([shareBlob], 'yokotoki-record.png', { type: 'image/png' }) : null;
+    // 押した、その場で呼ぶ(あとから呼ぶと、ブラウザに、共有を断られることがある)
+    if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      setShareStatus('');
+      navigator.share({ files: [file], text: pageUrl ? `${text}\n${pageUrl}` : text }).catch(e => {
+        if (e && e.name === 'AbortError') return;   // 自分で、閉じたとき
+        saveImageAndOpenX(file, text, pageUrl);
+      });
+      return;
+    }
+    saveImageAndOpenX(file, text, pageUrl);
+  }
+
+  function saveImageAndOpenX(file, text, pageUrl) {
+    if (file) {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+    const intent = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + (pageUrl ? '&url=' + encodeURIComponent(pageUrl) : '');
+    window.open(intent, '_blank', 'noopener');
+    setShareStatus(file ? '画像を保存しました。Xの投稿画面で、保存した画像を添付してください。' : 'Xの投稿画面を開きました(画像は、作れませんでした)。');
+  }
+
   // ── 6. 問題画面 ──────────────────────────────────
   // ── 6-1. テーマ(設問)の読み込み ──
   // 今日の日付(端末の時刻)。'YYYY-MM-DD'
@@ -991,6 +1371,16 @@
     // 読み込み直しからの復帰なら、その途中経過を、ここで1回だけ受け取る(別のテーマを開いたなら、使わない)
     const resume = pendingResume && pendingResume.themeId === themeId ? pendingResume : null;
     pendingResume = null;
+    // 「連続正解をめざすカードだけ解く」で始めるか(記録画面のボタン・解き終わりの案内から来たとき・読み込み直しの前にONだったとき)
+    const wantFocus = !!opts.focus || focusOnNextLoad || !!(resume && resume.focus);
+    focusOnNextLoad = false;
+    focusMode = false;
+    cardProgressKnown = false;
+    masteredIds = new Set();
+    allQuestions = [];
+    wrongThisSession = new Set();
+    $('focus-row').hidden = true;
+    $('focus-done').hidden = true;
     // 前のテーマのメモは、保存してから切り替える(通信を待つ間に、前回の表示が一瞬残らないよう、真っ先にリセットする)
     flushMemo();
     hideMemo();
@@ -1025,6 +1415,7 @@
       { data: questions },
       memoResult,
       tipResult,
+      cardProgressResult,
       isPremium
     ] = await Promise.all([
       supabaseClient.from('themes').select('*, categories(is_free, name)').eq('id', themeId).single(),
@@ -1035,6 +1426,10 @@
         : Promise.resolve({ data: null, error: null }),
       // テーマのポイント(ないテーマは、行がない)。有料のテーマの分は、読める人にだけ返る(DB側のRLS)
       supabaseClient.from('theme_tips').select('body').eq('theme_id', themeId).maybeSingle(),
+      // カードごとの連続正解の数(このテーマの分だけ。解答のないカードは、行がない)。取れなくても、出題は、これまで通り動く
+      user
+        ? supabaseClient.from('user_card_progress').select('question_id, streak').eq('theme_id', themeId)
+        : Promise.resolve({ data: null, error: null }),
       fetchPremiumStatus(user)
     ]);
     // 待っている間に別のテーマへ切り替わっていたら、この結果は使わずに中断する
@@ -1082,6 +1477,17 @@
       currentQuestions = shuffleArray(questions || []);
       sortedIds = new Set();
     }
+    // 連続正解のカード(読み込んだ時点)。「めざすカードだけ」がONなら、それ以外のカードだけを出す
+    allQuestions = currentQuestions;
+    const progressRows = cardProgressResult && !cardProgressResult.error && Array.isArray(cardProgressResult.data) ? cardProgressResult.data : null;
+    cardProgressKnown = !!user && !isViewMode && progressRows !== null;
+    if (cardProgressKnown) {
+      const streaks = {};
+      progressRows.forEach(r => { streaks[r.question_id] = Number(r.streak) || 0; });
+      masteredIds = getMasteredIds(streaks);
+    }
+    focusMode = cardProgressKnown && wantFocus;
+    if (focusMode) currentQuestions = allQuestions.filter(q => !masteredIds.has(q.id));
     selectedQuestionId = null;
     selectedCardEl = null;
     selectedBucketId = null;
@@ -1093,9 +1499,101 @@
     // ユーザーが、どう選んでも、位置が固定されたまま、安全に保たれる。
     currentThemeShuffleAllowed = !!theme.shuffle_buckets;
     currentBuckets = buckets || [];
+    renderPractice();
+    updateFocusUi();
+    maybeShowFocusDone();
+    saveResumeState(user);
+  }
+
+  // ── 6-1b. 連続正解をめざすカードだけ解く ──
+  // 練習画面を描く。「めざすカードだけ」で、出すカードが1枚もないときは、バケツも出さない(解き終わりの案内を出す)
+  function renderPractice() {
+    if (focusMode && !currentQuestions.length) {
+      $('buckets').replaceChildren();
+      $('deck').replaceChildren();
+      hideBucketBar();
+      return;
+    }
     renderBuckets();
     renderDeck();
-    saveResumeState(user);
+  }
+
+  // スイッチの表示と、残りの枚数。カードを仕分けるたびに、呼ぶ
+  function updateFocusUi() {
+    const deckCount = currentQuestions.filter(q => !sortedIds.has(q.id)).length;
+    const row = $('focus-row');
+    row.hidden = !(cardProgressKnown && !isViewMode && allQuestions.length > 0);
+    $('focus-title').textContent = `${streakLabel()}をめざすカードだけ解く`;
+    $('focus-sub').textContent = focusMode
+      ? `残り ${deckCount}枚 / ${allQuestions.length}枚`
+      : `${streakLabel()}のカード ${masteredIds.size}/${allQuestions.length}枚`;
+    $('focus-switch').setAttribute('aria-checked', String(focusMode));
+    $('focus-switch').classList.toggle('on', focusMode);
+    if (!(focusMode && deckCount === 0)) $('focus-done').hidden = true;   // まだカードが残っているあいだは、解き終わりの案内を、出さない
+  }
+
+  function toggleFocus() {
+    if (!cardProgressKnown) return;
+    focusMode = !focusMode;
+    currentQuestions = focusMode ? allQuestions.filter(q => !masteredIds.has(q.id)) : allQuestions;
+    clearCardSelection();
+    clearBucketSelection();
+    closeExplanationBubble();
+    $('focus-done').hidden = true;
+    renderPractice();
+    updateFocusUi();
+    maybeShowFocusDone();
+    saveResumeState();
+  }
+
+  // 出すカードを仕分け終えたときの案内(まだ出ていなければ、出す)。解答の記録の保存が終わってから、呼ぶ
+  function maybeShowFocusDone() {
+    if (!focusMode || currentQuestions.some(q => !sortedIds.has(q.id)) || !$('focus-done').hidden) return;
+    showFocusDone();
+  }
+
+  async function showFocusDone() {
+    const box = $('focus-done');
+    const themeId = currentThemeId;
+    box.hidden = false;
+    box.replaceChildren(makeEl('p', 'focus-done-title', '集計しています…'));
+    // 最後に解答したぶんまで反映した、連続正解の数と、ほかのテーマの残り枚数を、取り直す
+    const [{ data, error }] = await Promise.all([
+      supabaseClient.from('user_card_progress').select('question_id, streak').eq('theme_id', themeId),
+      loadUserProgress()
+    ]);
+    if (themeId !== currentThemeId || !focusMode || box.hidden) return;   // 待つあいだに、別のテーマへ移った・スイッチを切った
+    const streaks = {};
+    (!error && Array.isArray(data) ? data : []).forEach(r => { streaks[r.question_id] = Number(r.streak) || 0; });
+    const nowMastered = getMasteredIds(streaks);
+    const remaining = allQuestions.filter(q => !nowMastered.has(q.id)).length;
+    const total = allQuestions.length;
+    const title = makeEl('p', 'focus-done-title', remaining === 0 ? `すべて${streakLabel()}しました` : 'ひととおり、解き終えました');
+    const sub = makeEl('p', 'focus-done-sub', remaining === 0
+      ? `${total}枚すべてが、1回目で${STREAK_TARGET}回続けて正解です`
+      : `${streakLabel()}まで、あと${remaining}枚です`);
+    box.replaceChildren(title, sub);
+    if (remaining > 0) {
+      const again = makeEl('button', 'focus-done-btn', `もう一度、${streakLabel()}をめざすカードだけ解く`);
+      again.type = 'button'; again.id = 'focus-again';
+      again.addEventListener('click', () => loadTheme(themeId, { focus: true }));
+      box.appendChild(again);
+    }
+    const next = pickMostRemainingTheme(themeSequence, { exclude: themeId, isPremium: isPremiumUser });
+    if (next) {
+      const m = getThemeMastery(next);
+      const btn = makeEl('button', 'record-cta', `次の、${streakLabel()}をめざすカードが多いテーマへ`);
+      btn.type = 'button'; btn.id = 'focus-next';
+      btn.appendChild(makeEl('small', '', `${next.title}(${next.categoryName}) ・ ${m.remaining}枚が残り`));
+      btn.addEventListener('click', () => { focusOnNextLoad = true; window.scrollTo(0, 0); loadTheme(next.id); });
+      box.appendChild(btn);
+    } else {
+      box.appendChild(makeEl('p', 'focus-done-sub', `ほかに、${streakLabel()}をめざすカードの残っているテーマは、ありません`));
+    }
+    const all = makeEl('button', 'focus-done-btn', 'すべてのカードで、解き直す');
+    all.type = 'button'; all.id = 'focus-all';
+    all.addEventListener('click', () => loadTheme(themeId));
+    box.appendChild(all);
   }
 
   // ロック画面と学習画面の出し分け
@@ -1941,6 +2439,10 @@
     const { question, isCorrect, incorrectMessage } = result;
     const questionId = question.id; // 同じ文言のカードの入れ替えがあると、選んだカードとは別のID
     const themeId = currentThemeId; // ログ保存を待つ間に、別のテーマへ移っても、解答したテーマで記録する
+    // 1回目の解答か(このテーマを開いてから、このカードを、まだ間違えていない)。間違えたあとの「やり直し」の正解は、連続正解に数えない
+    const isFirstTry = !wrongThisSession.has(questionId);
+    const wasMastered = masteredIds.has(questionId);
+    if (!isCorrect) wrongThisSession.add(questionId);
 
     if (isCorrect) {
       sortedIds.add(questionId);
@@ -1979,21 +2481,32 @@
           selectedCardEl = cardEl;
           cardEl.classList.add('selected');
         }
-        showIncorrectExplanation(cardEl, incorrectMessage);
+        // 連続正解だったカードを間違えたときは、記録が戻ることを、短く伝える(1回目の間違いのときだけ)
+        const hint = wasMastered && isFirstTry ? `\n※ ${streakLabel()}の記録が、0に戻りました。もう一度、確かめよう。` : '';
+        showIncorrectExplanation(cardEl, incorrectMessage + hint);
       }
     }
+    updateFocusUi();
 
     // ログイン済みユーザーのみ解答ログを保存(画面表示とは切り離し、裏側で行う)
     const user = await getCurrentUser();
     if (user) {
-      const { error: logError } = await supabaseClient.from('user_answer_logs').insert({
+      const row = {
         user_id: user.id,
         theme_id: themeId,
         question_id: questionId,
         selected_bucket_id: bucketId,
-        is_correct: isCorrect
-      });
+        is_correct: isCorrect,
+        is_first_try: isFirstTry
+      };
+      let { error: logError } = await supabaseClient.from('user_answer_logs').insert(row);
+      // migration-progress.sql を流す前に、アプリを上げてしまった場合でも、解答の記録は、残す(1回目の印だけ、付かない)
+      if (logError && /is_first_try/.test(logError.message || '')) {
+        delete row.is_first_try;
+        ({ error: logError } = await supabaseClient.from('user_answer_logs').insert(row));
+      }
       if (logError) console.error('解答ログの保存に失敗しました:', logError);
+      else if (themeId === currentThemeId) maybeShowFocusDone();   // 保存が終わってから、連続正解の数を取り直して、解き終わりの案内を出す
     } else {
       console.warn('未ログインのため、解答ログは保存されません。');
     }
@@ -2008,6 +2521,9 @@
     $('recommend-theme-btn').addEventListener('click', goToRecommendedTheme);
     $('random-theme-btn').addEventListener('click', goToRandomTheme);
     $('redeem-code-btn').addEventListener('click', redeemCode);
+    $('record-entry').addEventListener('click', showRecordView);
+    $('record-back-btn').addEventListener('click', showListView);
+    $('focus-switch').addEventListener('click', toggleFocus);
 
     // モード切替(問題画面では、そのテーマを読み込み直す。一覧画面では、次に開くときの初期モードを切り替えるだけ)
     $('mode-toggle-btn').addEventListener('click', () => {
