@@ -1654,7 +1654,7 @@
       title = makeEl('p', 'focus-done-title', remaining === 0 ? `すべて${streakLabel()}しました` : 'ひととおり、解き終えました');
       sub = makeEl('p', 'focus-done-sub', remaining === 0
         ? `${total}枚すべてが、間違えずに、${STREAK_TARGET}回続けて正解です`
-        : `${streakLabel()}まで、あと${remaining}枚です`);
+        : `${streakLabel()}がまだのカードが、あと${remaining}枚あります`);
       againLabel = `もう一度、${streakLabel()}をめざすカードだけ解く`;
       next = pickMostRemainingTheme(themeSequence, { exclude: themeId, isPremium: isPremiumUser });
       nextLabel = `次の、${streakLabel()}をめざすカードが多いテーマへ`;
