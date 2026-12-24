@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ヨコトキ　行政書士</title>
+<meta name="description" content="ヨコトキは、行政書士試験の論点を、カードをバケツに仕分けながら横断して整理する学習アプリです。テキストや講座と併用できます。一部のテーマは無料でお試しいただけます。">
+<meta name="theme-color" content="#1c2e4a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<!-- OGP(og:url / og:image など、SNSで共有したときの表示)は、ドメインが決まってから足す(絵は og-image.png に用意済み。絶対URLが必要なため) -->
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>ヨコトキ　行政書士</h1>
+  </header>
+  <div id="auth-area" class="auth-area"></div>
+
+  <div id="list-view">
+    <div id="announcement" class="announcement" hidden></div>
+    <button type="button" id="record-entry" class="record-entry" hidden aria-label="学習の記録を開く"></button>
+    <div class="search-row">
+      <input type="search" id="search-input" class="search-input" placeholder="キーワードで検索" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="検索">
+    </div>
+    <p id="search-status" class="search-status" hidden></p>
+    <div class="category-filter">
+      <button type="button" id="category-toggle" class="category-toggle" aria-expanded="false" aria-controls="category-panel">
+        <span id="category-summary">カテゴリ: すべて</span>
+        <span class="category-toggle-arrow" aria-hidden="true">▾</span>
+      </button>
+      <div id="category-panel" class="category-panel" hidden>
+        <div class="category-panel-head">
+          <span class="category-panel-note">複数選べます(右の数字は、テーマ数)</span>
+          <span class="category-panel-buttons">
+            <button type="button" id="category-all-btn" class="mode-toggle-btn">すべて選択</button>
+            <button type="button" id="category-clear-btn" class="mode-toggle-btn" disabled>すべて解除</button>
+          </span>
+        </div>
+        <div id="category-options"></div>
+      </div>
+    </div>
+    <div class="list-filters">
+      <button class="filter-btn active" data-filter="all">すべて</button>
+      <button class="filter-btn" data-filter="bookmark">★ ブックマーク</button>
+      <button class="filter-btn" data-filter="memo">📝 メモあり</button>
+      <button class="filter-btn" id="filter-free-btn" data-filter="free" hidden>🆓 無料のみ</button>
+    </div>
+    <div class="sort-filter">
+      <button type="button" id="sort-select" class="sort-select" aria-expanded="false" aria-controls="sort-panel">
+        <b>並べ替え</b>
+        <span id="sort-summary">テーマ順</span>
+        <span class="sort-select-arrow" aria-hidden="true">▾</span>
+      </button>
+      <div id="sort-panel" class="sort-panel" hidden>
+        <button type="button" class="sort-opt" id="sort-none-btn"><span class="sort-ck"></span><span>テーマ順</span></button>
+        <button type="button" class="sort-opt" id="sort-recommend-btn"><span class="sort-ck"></span><span>おすすめ順</span></button>
+        <button type="button" class="sort-opt" id="sort-round-btn" hidden><span class="sort-ck"></span><span>周回の未消化が多い順</span></button>
+        <button type="button" class="sort-opt" id="sort-mastery-btn" hidden><span class="sort-ck"></span><span>2連続正解をめざすカードが多い順</span></button>
+        <button type="button" class="sort-opt" id="sort-toggle-btn"><span class="sort-ck"></span><span>正答率が低い順</span></button>
+        <button type="button" class="sort-opt" id="sort-by-date-btn"><span class="sort-ck"></span><span>最終回答日が古い順</span></button>
+      </div>
+    </div>
+    <div class="list-chips">
+      <div class="mode-switch">
+        <span class="mode-badge" id="list-mode-badge">✏️ 仕分け中</span>
+        <button class="mode-toggle-btn" id="list-mode-toggle-btn">モード切替</button>
+      </div>
+      <button class="mode-toggle-btn" id="list-shuffle-toggle-btn">🔀 バケツシャッフルOFF</button>
+    </div>
+    <div id="theme-list"></div>
+    <p class="footer-link"><a href="../">ヨコトキについて</a>　|　<a href="../guide/">使い方</a>　|　<a href="../terms.html">利用規約</a>　|　<a href="../privacy.html">プライバシーポリシー</a></p>
+  </div>
+
+  <div id="record-view" hidden>
+    <div class="practice-top-row">
+      <button class="back-link" id="record-back-btn">← 一覧へ戻る</button>
+    </div>
+    <h2 class="record-title">学習の記録</h2>
+    <p class="record-sub">あなたの数字だけを表示します(他の人には見えません)</p>
+    <div id="record-body"></div>
+  </div>
+
+  <div id="practice-view" hidden>
+    <div class="practice-top-row">
+      <button class="back-link" id="back-to-list-btn">← 一覧へ戻る</button>
+      <button class="theme-bookmark-btn" id="theme-bookmark-btn">☆ このテーマをブックマーク</button>
+    </div>
+    <div class="mode-toggle-row">
+      <button class="reset-progress-btn" id="reset-progress-btn">🔄 このテーマの成績をリセット</button>
+      <div class="mode-switch">
+        <span class="mode-badge" id="mode-badge">✏️ 仕分け中</span>
+        <button class="mode-toggle-btn" id="mode-toggle-btn">モード切替</button>
+      </div>
+    </div>
+    <div class="mode-toggle-row">
+      <span></span>
+      <button class="mode-toggle-btn" id="shuffle-toggle-btn">🔀 バケツをシャッフル</button>
+    </div>
+    <div class="focus-row" id="focus-row" hidden>
+      <button type="button" class="focus-switch" id="focus-switch" role="switch" aria-checked="false">
+        <span class="focus-switch-text">
+          <span class="focus-switch-title" id="focus-title"></span>
+          <span class="focus-switch-sub" id="focus-sub"></span>
+        </span>
+        <span class="focus-switch-knob" aria-hidden="true"></span>
+      </button>
+    </div>
+    <p id="theme-breadcrumb" class="theme-breadcrumb"></p>
+    <p id="theme-date" class="theme-date" hidden></p>
+    <div id="theme-instruction">読み込み中...</div>
+    <section id="memo" class="memo" hidden>
+      <button type="button" id="memo-toggle" class="memo-toggle" aria-expanded="false" aria-controls="memo-body">
+        <span>📝 メモ</span>
+        <span id="memo-badge" class="memo-badge" hidden>あり</span>
+        <span class="memo-toggle-arrow" aria-hidden="true">▾</span>
+      </button>
+      <div id="memo-body" class="memo-body" hidden>
+        <div id="memo-view" class="memo-view"></div>
+        <div id="memo-view-actions" class="memo-actions">
+          <button type="button" id="memo-delete-btn" class="mode-toggle-btn memo-delete-btn">🗑 削除</button>
+          <button type="button" id="memo-edit-btn" class="mode-toggle-btn">✏️ 編集</button>
+        </div>
+        <div id="memo-delete-confirm" class="memo-delete-confirm" hidden>
+          <p>このテーマのメモを削除します。元に戻せません。</p>
+          <div class="memo-delete-confirm-buttons">
+            <button type="button" id="memo-delete-cancel" class="mode-toggle-btn">やめる</button>
+            <button type="button" id="memo-delete-yes" class="mode-toggle-btn memo-delete-yes">削除する</button>
+          </div>
+        </div>
+        <div id="memo-editor" hidden>
+          <div class="memo-toolbar">
+            <button type="button" id="memo-emphasis-btn" class="mode-toggle-btn memo-emphasis-btn">強調</button>
+            <span class="memo-hint">文字を選んで押すと、前後に「**」が付き、閲覧したときに目立ちます</span>
+          </div>
+          <textarea id="memo-textarea" class="memo-textarea" maxlength="5000" rows="6" placeholder="学習用のメモを残すことができます" aria-label="メモ"></textarea>
+          <div class="memo-editor-footer">
+            <span id="memo-count"></span>
+            <button type="button" id="memo-done-btn" class="mode-toggle-btn">完了</button>
+          </div>
+        </div>
+        <p class="memo-status"><span id="memo-status"></span> <button type="button" id="memo-retry-btn" class="memo-retry-btn" hidden>再試行</button></p>
+      </div>
+    </section>
+    <div id="buckets" class="buckets"></div>
+    <div id="deck" class="deck"></div>
+    <div id="focus-done" class="focus-done" hidden></div>
+    <div id="lock-screen" class="lock-screen" hidden>
+      <div class="lock-icon">🔒</div>
+      <p class="lock-title">このテーマは有料会員限定です</p>
+      <p class="lock-desc">note の記事を購入すると、解除コードが手に入ります</p>
+      <a class="lock-button" id="lock-note-link" target="_blank" rel="noopener">note で購入する</a>
+      <ol class="lock-steps">
+        <li>note で記事を購入して、解除コードを確認する</li>
+        <li>Google アカウントでログインする</li>
+        <li>下の欄にコードを入れて、「解除する」を押す</li>
+      </ol>
+      <div id="lock-login" class="lock-login">
+        <button type="button" class="google-login-btn" id="lock-login-btn"></button>
+        <p class="lock-login-note">解除コードは、ログインしたアカウントに紐づきます(他の人とは共有できません)。ログインには Google アカウントが必要です(無料で作れます)。</p>
+      </div>
+      <p id="lock-login-done" class="lock-login-done" hidden>✓ ログイン済みです。解除コードを入力してください。</p>
+      <div class="redeem-form">
+        <input type="text" id="redeem-code-input" placeholder="解除コードを入力">
+        <button id="redeem-code-btn">解除する</button>
+      </div>
+      <p id="redeem-message" class="redeem-message" hidden></p>
+    </div>
+    <section id="tip" class="tip" hidden>
+      <button type="button" id="tip-toggle" class="tip-toggle" aria-expanded="false" aria-controls="tip-body">
+        <span>💡 ポイント</span>
+        <span class="tip-toggle-arrow" aria-hidden="true">▾</span>
+      </button>
+      <div id="tip-body" class="tip-body" hidden></div>
+    </section>
+    <div class="next-theme-row recommend-row">
+      <button class="next-theme-btn recommend-theme-btn" id="recommend-theme-btn">⭐ おすすめのテーマへ</button>
+    </div>
+    <p class="recommend-reason" id="recommend-reason" hidden></p>
+    <div class="next-theme-row next-theme-row-2">
+      <button class="next-theme-btn random-theme-btn" id="random-theme-btn">🎲 ランダムなテーマへ</button>
+      <button class="next-theme-btn" id="next-theme-btn">次のテーマへ →</button>
+    </div>
+    <p class="report-row" id="report-row" hidden><a id="report-link" class="report-link" target="_blank" rel="noopener noreferrer">⚠ このテーマの間違い・ご要望を報告する</a></p>
+  </div>
+</div>
+
+<!-- 画面下の固定バー(バケツの名前が、画面から外れたときだけ出る) -->
+<div id="bucket-bar" class="bucket-bar" hidden>
+  <div id="bucket-bar-inner" class="bucket-bar-inner"></div>
+</div>
+
+<!-- バージョンを固定している(@2 のままだと、ライブラリの更新のたびに、予告なく挙動が変わりうる)。上げるときは、動作確認をしてから -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="../pure.js"></script>
+<script src="../app.js"></script>
+</body>
+</html>
