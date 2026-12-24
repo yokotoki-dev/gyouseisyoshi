@@ -1,0 +1,59 @@
+/* ヨコトキ  LP・使い方ページの見た目(index.html / guide/index.html から読み込む) */
+  :root {
+    --ink: #2a2723;
+    --muted: #6b6558;
+    --bg: #f7f4ee;
+    --card-bg: #ffffff;
+    --primary: #1c2e4a;
+    --primary-light: #2f4870;
+    --accent: #b23a2e;
+    --border: #ddd6c8;
+    --notice: #a6720f;
+    --notice-bg: #fdf3e3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+    font-weight: 500;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.8;
+  }
+  a { color: var(--primary-light); }
+  [hidden] { display: none !important; }
+  .site { max-width: 720px; margin: 0 auto; padding: 0 16px 56px; }
+
+  /* ヘッダー */
+  .site-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; }
+  .site-logo { font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif; font-size: 20px; font-weight: 600; color: var(--primary); text-decoration: none; }
+  .site-nav { display: flex; align-items: center; gap: 14px; font-size: 14px; }
+  .site-nav a { text-decoration: none; }
+  .site-nav a:not(.btn) { color: var(--primary-light); }
+
+  /* ボタン */
+  .btn { display: inline-block; padding: 12px 22px; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; text-align: center; border: 1.5px solid var(--primary); }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-sub { background: var(--card-bg); color: var(--primary); }
+  .btn-small { padding: 8px 14px; font-size: 13px; }
+
+  /* 先頭の見出し */
+  .hero { padding: 32px 0 24px; }
+  .hero h1 { font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif; font-size: 26px; line-height: 1.5; margin: 0 0 12px; color: var(--primary); }
+  .hero p { margin: 0 0 20px; font-size: 15px; }
+  .hero-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+
+  /* 本文 */
+  .section { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 18px 18px 14px; margin: 16px 0; }
+  .section h2 { font-size: 17px; color: var(--primary); margin: 0 0 8px; }
+  .section p, .section li { font-size: 14px; margin: 0 0 10px; }
+  .section ul { padding-left: 20px; margin: 8px 0; }
+  .page-title { font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif; font-size: 24px; color: var(--primary); margin: 24px 0 8px; }
+  .page-lead { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
+
+  /* 仮の文章であることを示す札(中身が固まったら、外す) */
+  .draft-note { display: inline-block; font-size: 12px; font-weight: 700; color: var(--notice); background: var(--notice-bg); border: 1px solid var(--notice); border-radius: 999px; padding: 1px 10px; margin: 0 0 8px; }
+
+  /* フッター */
+  .site-footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); text-align: center; }
+  .site-footer a { color: var(--muted); }

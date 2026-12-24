@@ -168,7 +168,9 @@
   // ログインのために、いったんGoogleのページへ移る。戻ってきたとき、開いていたテーマへ戻れるよう、そのテーマのIDを覚えておく
   async function startGoogleLogin() {
     try { if (currentThemeId && !$('practice-view').hidden) sessionStorage.setItem(RETURN_THEME_KEY, currentThemeId); } catch (e) { /* 覚えられなくても、ログインはできる */ }
-    await supabaseClient.auth.signInWithOAuth({ provider: 'google' });
+    // 戻り先は、いま開いているアプリのURL(/app/)。http(s)以外(ファイルを直接開いたとき)は、指定しない
+    const redirectTo = /^https?:$/.test(location.protocol) ? location.origin + location.pathname.replace(/index\.html$/, '').replace(/([^/])$/, '$1/') : undefined;
+    await supabaseClient.auth.signInWithOAuth(redirectTo ? { provider: 'google', options: { redirectTo } } : { provider: 'google' });
   }
   // ログインから戻ってきたとき、ログイン前に開いていたテーマ(有料のロック画面など)へ、自動で戻る
   async function resumeThemeAfterLogin() {
