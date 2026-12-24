@@ -156,7 +156,7 @@
   // そのまま残ってしまう。これを、履歴に残さない形で消す(URLのまま共有・ブックマークされる危険があるため)
   function clearAuthTokenFromUrl() {
     if (window.location.hash && window.location.hash.includes('access_token')) {
-      history.replaceState(null, '', window.location.pathname + window.location.search);
+      history.replaceState(history.state, '', window.location.pathname + window.location.search);   // 履歴の印(下の「ブラウザの戻る」)は、残す
     }
   }
 
@@ -1000,7 +1000,49 @@
     loadTheme(themeId);
   }
 
+  // ── ブラウザの「戻る」 ──
+  // 一覧が土台。テーマの画面・記録の画面は、一覧の上に、履歴を1件だけ重ねる(一覧→テーマは、1件足す。テーマ→次のテーマ、記録→テーマは、その1件を書き換える)。
+  // そのため、「戻る」を1回押せば一覧に戻り、一覧で「戻る」を押すと、アプリの外へ出る。
+  // history.state = { yk: 'list' | 'practice' | 'record', themeId }  (印がないときは、一覧)
+  let selfBack = false;   // こちらから history.back() を呼んで、その戻りを待っているとき
+  function navState() {
+    const st = history.state;
+    return st && typeof st.yk === 'string' ? st : { yk: 'list', themeId: null };
+  }
+  function markView(kind, themeId) {
+    try {
+      const st = { yk: kind, themeId: themeId || null };
+      if (navState().yk === 'list') history.pushState(st, '');
+      else history.replaceState(st, '');
+    } catch (e) { /* 履歴が使えなくても、画面の切り替えは、動く */ }
+  }
+  // 一覧の画面にしたあと、履歴の1件を取り除く(画面は、先に切り替えてあるので、戻りを待たずに、次の操作ができる)
+  function popViewMark() {
+    if (navState().yk === 'list') return;
+    try { selfBack = true; history.back(); } catch (e) { selfBack = false; }
+  }
+  // 起動したとき、読み込み直しの前の履歴の印(テーマ・記録)が残っていて、復帰もしなかったなら、その1件を取り除く
+  function syncHistoryAtBoot() {
+    if (!$('list-view').hidden) popViewMark();
+  }
+  function onPopState() {
+    const st = navState();
+    if (selfBack) {   // こちらで戻った。画面は、切り替え済み。ただし、戻りを待つあいだに、別の画面を開いていたら、履歴の印を、付け直す
+      selfBack = false;
+      if (!$('practice-view').hidden) markView('practice', currentThemeId);
+      else if (!$('record-view').hidden) markView('record');
+      return;
+    }
+    if (st.yk === 'list') { if ($('list-view').hidden) showListView(); return; }                 // ブラウザの「戻る」
+    if (st.yk === 'record') { if ($('record-view').hidden) showRecordView(); return; }            // 「進む」
+    if (st.yk === 'practice' && $('practice-view').hidden) {                                      // 「進む」
+      if (st.themeId && themeSequence.some(t => t.id === st.themeId)) openTheme(st.themeId);
+      else popViewMark();
+    }
+  }
+
   async function showListView() {
+    popViewMark();
     clearResumeState();   // 自分で一覧に戻ったなら、次に読み込み直しになっても、一覧のまま
     const savingMemo = flushMemo();   // 書きかけのメモの保存が終わってから、一覧のメモのアイコンを読み直す
     hideMemo();
@@ -1252,6 +1294,7 @@
 
   async function showRecordView() {
     if (!masteryFeatureOn()) return;
+    markView('record');
     $('list-view').hidden = true;
     $('practice-view').hidden = true;
     $('record-view').hidden = false;
@@ -1425,6 +1468,7 @@
   // opts.keepLock: 同じテーマを読み込み直すとき(解除コード・ログイン状態の変化・モード切替)は、ロック画面を消さずに残す
   async function loadTheme(themeId, opts = {}) {
     currentThemeId = themeId;
+    markView('practice', themeId);
     shuffledBucketOrder = null;
     // 読み込み直しからの復帰なら、その途中経過を、ここで1回だけ受け取る(別のテーマを開いたなら、使わない)
     const resume = pendingResume && pendingResume.themeId === themeId ? pendingResume : null;
@@ -2618,6 +2662,7 @@
   // ── 7. 起動 ─────────────────────────────────────
   function setupEventListeners() {
     $('back-to-list-btn').addEventListener('click', showListView);
+    window.addEventListener('popstate', onPopState);
     $('theme-bookmark-btn').addEventListener('click', toggleCurrentThemeBookmark);
     $('reset-progress-btn').addEventListener('click', resetThemeProgress);
     $('next-theme-btn').addEventListener('click', goToNextTheme);
@@ -2715,4 +2760,4 @@
   updateShuffleToggleButton();
   loadAnnouncement();
   startAuthTokenCleanup();
-  initListView().then(resumeThemeAfterLogin).then(opened => { if (!opened) return resumeAfterReload(); });
+  initListView().then(resumeThemeAfterLogin).then(opened => { if (!opened) return resumeAfterReload(); }).then(syncHistoryAtBoot);
