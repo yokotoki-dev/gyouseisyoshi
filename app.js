@@ -1803,7 +1803,7 @@
         const wrap = makeEl('div', 'tip-table-wrap', '');
         const table = makeEl('table', 'tip-table', '');
         const cols = block.rows[0].length;
-        if (cols >= 4) table.style.minWidth = (cols * 7) + 'em';
+        if (cols >= 4) { table.classList.add('tip-table-wide'); table.style.minWidth = (cols * 7) + 'em'; }   // 1列目を固定し、列の幅に下限・上限を付ける(CSS)
         const thead = document.createElement('thead');
         const tbody = document.createElement('tbody');
         block.rows.forEach((cells, r) => {

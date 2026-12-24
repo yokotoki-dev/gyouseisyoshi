@@ -77,9 +77,16 @@
   .tip-body p { margin: 0 0 14px; }   /* 段落の間(空行)。段落の中の改行は、行間のまま詰める */
   .tip-body > :last-child { margin-bottom: 0; }
   .tip-table-wrap { margin: 0 0 14px; overflow-x: auto; }
-  .tip-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.6; }
-  .tip-table th, .tip-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+  /* 枠線は、セルの上と右(1列目は左も)・表の下に引く。固定した列が、横にスクロールしても、線ごと動くように、border-collapse は使わない */
+  .tip-table { width: 100%; border-collapse: separate; border-spacing: 0; border-bottom: 1px solid var(--border); font-size: 13px; line-height: 1.6; }
+  .tip-table th, .tip-table td { border: 0 solid var(--border); border-width: 1px 1px 0 0; padding: 6px 8px; text-align: left; vertical-align: top; }
+  .tip-table th:first-child, .tip-table td:first-child { border-left-width: 1px; }
   .tip-table thead th { background: #f3ede1; font-weight: 700; }
+  /* 4列以上の表(横にスクロールする表): 1列目(行の名前)を左に固定し、列の幅には、下限と上限を付ける。
+     下限: 「でき/る」のような折れを防ぐ。上限: 1列だけが、広がりすぎないようにする。1列目は、固定するので、上限を小さくする */
+  .tip-table-wide th, .tip-table-wide td { min-width: 5.5em; max-width: 16em; }
+  .tip-table-wide th:first-child, .tip-table-wide td:first-child { position: sticky; left: 0; z-index: 1; min-width: 4.5em; max-width: 8em; background: var(--card-bg); }
+  .tip-table-wide thead th:first-child { background: #f3ede1; }
   /* フローチャート(ポイント): 枠(質問・手順)を縦に並べ、答えの行を下に付ける。枝は横に並べず、縦に積む */
   .tip-flow { margin: 0 0 14px; }
   .flow-node { display: flex; gap: 6px; align-items: baseline; padding: 8px 12px; border: 1px solid var(--primary-light); background: #eef2f8; border-radius: 8px; font-weight: 700; line-height: 1.6; }
