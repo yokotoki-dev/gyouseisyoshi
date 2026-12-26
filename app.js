@@ -1853,7 +1853,7 @@
     const n1 = v => Math.round(v * 10) / 10;
     const svg = el(null, 'svg', { viewBox: L.viewBox.join(' '), class: 'rel-svg', role: 'img', 'aria-label': describeRelation(block) });
     const markerId = 'rel-ah-' + (++relationSeq);
-    const marker = el(el(svg, 'defs'), 'marker', { id: markerId, viewBox: '0 0 10 10', refX: '8.5', refY: '5', markerWidth: '7.5', markerHeight: '7.5', orient: 'auto-start-reverse' });
+    const marker = el(el(svg, 'defs'), 'marker', { id: markerId, viewBox: '0 0 10 10', refX: '8.5', refY: '5', markerWidth: '6.5', markerHeight: '6.5', orient: 'auto-start-reverse' });
     el(marker, 'path', { d: 'M0,0 L10,5 L0,10 z', class: 'rel-ah' });
     L.nodes.forEach(n => {
       const g = el(svg, 'g', { class: 'rel-node' + (n.root ? ' root' : '') });

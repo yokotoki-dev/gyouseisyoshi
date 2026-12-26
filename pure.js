@@ -368,7 +368,7 @@
   }
 
   // ---- 相関図の配置(画面に描く前の、位置と大きさの計算。文字の幅は、全角を1・半角を0.58の目安で数える) ----
-  const REL_W = 328, REL_NH = 34, REL_NAME_FS = 13.5, REL_LABEL_FS = 11.5, REL_LINE_H = 15, REL_ARC = 34, REL_PAIR = 8;
+  const REL_W = 328, REL_NH = 34, REL_NAME_FS = 13.5, REL_LABEL_FS = 11.5, REL_LINE_H = 15, REL_ARC = 34, REL_PAIR = 12;
   const relClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const relCharW = (ch, fs) => { const c = ch.codePointAt(0); return fs * (c <= 0x7f ? 0.58 : (c >= 0xff61 && c <= 0xff9f) ? 0.5 : 1); };
   const relStrW = (str, fs) => { let w = 0; for (const ch of str) w += relCharW(ch, fs); return w; };
@@ -402,12 +402,18 @@
     const around = n === 4 ? [[L, 30], [R, 30], [164, 238]] : [[L, 30], [R, 30], [R, 234], [L, 234]];
     return { nw, centers: [[164, 132], ...around] };
   }
-  // 箱の外側(3px手前)で止める: 中心 c から、相手の中心 o の方向へ出る線が、箱の縁と交わる点
-  function relEdge(c, o, hw, hh, gap) {
-    const dx = o[0] - c[0], dy = o[1] - c[1], L = Math.hypot(dx, dy);
-    if (!L) return [c[0], c[1]];
-    const t = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
-    return [c[0] + dx * t + dx / L * gap, c[1] + dy * t + dy / L * gap];
+  // A→B の線を、法線方向に o だけずらしたとき、両端を「箱の縁の、gapA / gapB だけ外側」で止める。
+  //   (中心どうしを結ぶ線の交点を、そのままずらすと、斜めの線では、箱の中や、箱から離れた所に刺さるため、ずらした線と箱の縁との交点を求める)
+  function relSegment(A, B, hw, hh, o, gapA, gapB) {
+    const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+    const exit = (cx, cy, vx, vy) => {   // 箱(中心 cx,cy)の中の点 (cx+o.x, cy+o.y) から、向き (vx,vy) へ進み、縁に出るまでの長さ
+      const t = [];
+      if (vx) t.push(((vx > 0 ? hw : -hw) - o[0]) / vx);
+      if (vy) t.push(((vy > 0 ? hh : -hh) - o[1]) / vy);
+      return Math.min(...t.filter(v => v >= 0));
+    };
+    const sA = exit(A[0], A[1], ux, uy) + gapA, sB = exit(B[0], B[1], -ux, -uy) + gapB;
+    return [[A[0] + o[0] + ux * sA, A[1] + o[1] + uy * sA], [B[0] + o[0] - ux * sB, B[1] + o[1] - uy * sB]];
   }
   // 戻り値: { viewBox: [x, y, w, h], nodes: [{ name, cx, cy, w, h, root, fontSize }],
   //           arrows: [{ d, dotted, both }], labels: [{ cx, cy, w, h, lines: [{ text, y, marks: [{ x, w }] }] }] }
@@ -431,14 +437,14 @@
         d = `M${p[0].toFixed(1)},${p[1].toFixed(1)} C${p[0].toFixed(1)},${hh.toFixed(1)} ${q[0].toFixed(1)},${hh.toFixed(1)} ${q[0].toFixed(1)},${q[1].toFixed(1)}`;
         mid = [(p[0] + q[0]) / 2, y0 + sgn * REL_ARC]; avail = 150;
       } else {
-        let p = relEdge(A, B, nw / 2, REL_NH / 2, 0), q = relEdge(B, A, nw / 2, REL_NH / 2, 3);
-        p = relEdge(A, B, nw / 2, REL_NH / 2, a.both ? 3 : 0);
+        let o = [0, 0];
         if (pairCount[pairKey(a)] === 2) {   // 同じ2人の間に、逆向きの2本: 平行にずらす。ラベルは、外側へ
           const lo = a.from < a.to ? A : B, hi = a.from < a.to ? B : A, L = Math.hypot(hi[0] - lo[0], hi[1] - lo[1]);
           const perp = [-(hi[1] - lo[1]) / L, (hi[0] - lo[0]) / L], sg = a.from < a.to ? 1 : -1;
-          p = [p[0] + perp[0] * REL_PAIR * sg, p[1] + perp[1] * REL_PAIR * sg]; q = [q[0] + perp[0] * REL_PAIR * sg, q[1] + perp[1] * REL_PAIR * sg];
+          o = [perp[0] * REL_PAIR * sg, perp[1] * REL_PAIR * sg];
           side = [perp[0] * sg, perp[1] * sg];
         }
+        const [p, q] = relSegment(A, B, nw / 2, REL_NH / 2, o, a.both ? 3 : 0, 3);
         d = `M${p[0].toFixed(1)},${p[1].toFixed(1)} L${q[0].toFixed(1)},${q[1].toFixed(1)}`;
         mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
         const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -451,11 +457,19 @@
       arrows.push({ d, dotted: a.dotted, both: a.both });
       if (a.label) {
         const chars = []; splitTipBold(a.label).forEach(seg => { for (const ch of seg.text) chars.push({ ch, mark: seg.bold }); });
-        const lines = relWrap(chars, Math.min(avail, 150), REL_LABEL_FS);
-        const widths = lines.map(l => relStrW(l.map(c => c.ch).join(''), REL_LABEL_FS));
-        const w = Math.max(...widths) + 10, h = lines.length * REL_LINE_H + 6;
-        const off = (side[0] || side[1]) ? REL_PAIR + h / 2 + 2 : 0;
-        const cx = mid[0] + side[0] * off, cy = below ? A[1] + REL_NH / 2 + 5 + h / 2 : mid[1] + side[1] * off;
+        // 札の幅を決める。左右の端からはみ出すときは、端へ寄せると線に近づくので、札を細くして(折り返して)、収める
+        let av = Math.min(avail, 150), lines, widths, w, h, rawCx, cx, cy;
+        for (let tries = 0; tries < 8; tries++) {
+          lines = relWrap(chars, av, REL_LABEL_FS);
+          widths = lines.map(l => relStrW(l.map(c => c.ch).join(''), REL_LABEL_FS));
+          w = Math.max(...widths) + 10; h = lines.length * REL_LINE_H + 6;
+          // 逆向きの2本のラベルは、線の外側へ。札の角が線に触れないよう、法線方向の札の半分の広さ(+3px)だけ、中点から離す
+          const off = (side[0] || side[1]) ? Math.abs(side[0]) * w / 2 + Math.abs(side[1]) * h / 2 + 3 : 0;
+          rawCx = mid[0] + side[0] * off; cx = relClamp(rawCx, w / 2, REL_W - w / 2);
+          cy = below ? A[1] + REL_NH / 2 + 5 + h / 2 : mid[1] + side[1] * off;
+          if (Math.abs(cx - rawCx) < 0.5 || av <= 44) break;
+          av = Math.max(44, av - Math.ceil(Math.abs(cx - rawCx) * 2) - 4);
+        }
         labels.push({ cx, cy, w, h, lines: lines.map((l, i) => {
           const text = l.map(c => c.ch).join(''), x0 = cx - widths[i] / 2, marks = []; let x = x0, run = null;
           l.forEach(c => { const cw = relCharW(c.ch, REL_LABEL_FS); if (c.mark) { if (!run) run = { x, w: 0 }; run.w += cw; } else if (run) { marks.push(run); run = null; } x += cw; });
