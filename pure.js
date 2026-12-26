@@ -198,6 +198,15 @@
   // ツリー図の書き方: 「◆」で始まる行が、木の根。そのあとの「-」(全角の「－」でもよい)で始まる行が、枝。「-」の数が、深さ(「-」=根の下、「--」=その下)。
   //   深さは、1段ずつしか進めない(「-」の次に「---」と書いても、「--」として扱う)。いちばん深くて6段(それより深くしても、6段)。
   //   空行・ふつうの文・表の行・フローの枠で、木は終わる。根だけで枝がないときは、木にせず、ふつうの文字として出す。
+  //   { type: 'relation', layout: 'triangle' | 'chain' | 'hub', nodes: [人物の名前, …], arrows: [{ from, to, dotted, both, label }, …] }
+  //                                              … 相関図。nodes の順番が、そのまま、型の上の位置になる。from・to は、nodes の番号(0から)。label は、**強調**を含む、元の文字
+  // 相関図の書き方: 「◎相関図：型の名前」の行から始める(型は、「三角形」「横一列」「中心型」。半角の「:」でもよい)。
+  //   そのあとに、人物の名前を、1行に1人ずつ書く。そのあとに、矢印の行を書く(人物と矢印の行は、混ぜてもよい)。
+  //   矢印の行: 「人物 → 人物：ラベル」。矢印の記号は、「→」(実線・一方向)/「⇄」(実線・両方向)/「⇢」(点線・一方向)。
+  //     半角の代用は、「->」「<->」「..>」(点線の両方向は「<..>」)。ラベル(「：」のあと)は、なくてもよい。ラベルの**強調**は、黄色のマーカーになる。
+  //   位置: 三角形=3人(1人目が上、2人目が左下、3人目が右下)/ 横一列=2〜3人(左から右へ)/ 中心型=4〜5人(1人目が中心、残りは、左上から時計回り)。
+  //   決まりを外れたら(人数・名前の長さ・矢印の数・知らない人物・同じ向きの矢印の重なりなど)、図にせず、書いたままの文字として出す(relationError に、理由を付ける)。
+  //   相関図は、空行か、表の行・ツリーの根・フローの枠で終わる(人物の行は、ふつうの文と区別できないので、図のあとには、空行を入れる)。
   // 前後の空白は捨てる。文字は、そのまま(記号やHTMLらしい文字も、加工しない)
   function parseTipBlocks(text) {
     if (typeof text !== 'string') return [];
@@ -206,6 +215,7 @@
     let tableLines = []; // 作りかけの表(「|」で始まる行)
     let flow = null;     // 作りかけのフロー { nodes, raw }
     let tree = null;     // 作りかけのツリー図 { root, stack, raw }
+    let rel = null;      // 作りかけの相関図 { head, names, arrows, raw }
     const flushParagraph = () => { if (lines.length) { blocks.push({ type: 'p', lines }); lines = []; } };
     const flushFlow = () => {
       if (!flow) return;
@@ -233,6 +243,13 @@
       const m = /^(.*?)(?:→|->)\s*(.+)$/.exec(line);
       return m ? { kind: 'exit', label: m[1].trim(), text: m[2].trim() } : null;
     };
+    const flushRelation = () => {
+      if (!rel) return;
+      const r = rel; rel = null;
+      const built = buildRelationBlock(r.head, r.names, r.arrows);
+      if (built.block) blocks.push(built.block);
+      else blocks.push({ type: 'p', lines: r.raw, relationError: built.error });   // 決まりを外れたら、書いたままの文字
+    };
     const flushTable = () => {
       if (!tableLines.length) return;
       const raw = tableLines; tableLines = [];
@@ -251,9 +268,25 @@
     };
     text.split(/\r\n|\r|\n/).forEach(raw => {
       const line = raw.trim();
-      if (!line) { flushParagraph(); flushTable(); flushFlow(); flushTree(); return; }
-      if (line.startsWith('|')) { flushParagraph(); flushFlow(); flushTree(); tableLines.push(line); return; }
+      if (!line) { flushParagraph(); flushTable(); flushFlow(); flushTree(); flushRelation(); return; }
+      if (line.startsWith('|')) { flushParagraph(); flushFlow(); flushTree(); flushRelation(); tableLines.push(line); return; }
       flushTable();
+      const relHead = asRelationHead(line);
+      if (relHead) {
+        flushParagraph(); flushFlow(); flushTree(); flushRelation();
+        rel = { head: relHead, names: [], arrows: [], raw: [line] };
+        return;
+      }
+      if (rel) {
+        // ツリーの根・フローの枠は、相関図を終わらせる。それ以外の行は、矢印の行か、人物の行
+        if (!asTreeRoot(line) && !asNode(line)) {
+          rel.raw.push(line);
+          const arrow = asRelationArrow(line);
+          if (arrow) rel.arrows.push(arrow); else rel.names.push(line);
+          return;
+        }
+        flushRelation();
+      }
       const rootText = asTreeRoot(line);
       if (rootText) {
         flushParagraph(); flushFlow(); flushTree();
@@ -283,8 +316,161 @@
       flushFlow(); flushTree();
       lines.push(line);
     });
-    flushParagraph(); flushTable(); flushFlow(); flushTree();
+    flushParagraph(); flushTable(); flushFlow(); flushTree(); flushRelation();
     return blocks;
+  }
+
+  // ---- 相関図 ----
+  const RELATION_LAYOUTS = { '三角形': { layout: 'triangle', min: 3, max: 3 }, '横一列': { layout: 'chain', min: 2, max: 3 }, '中心型': { layout: 'hub', min: 4, max: 5 } };
+  const RELATION_MAX_ARROWS = 8;
+  const RELATION_MAX_LABEL = 24;   // ラベルの長さ(強調の記号を除く)
+  const asRelationHead = line => { const m = /^◎\s*相関図\s*[：:]\s*(\S+)\s*$/.exec(line); return m ? m[1] : null; };
+  const RELATION_ARROW = /^(.+?)\s*(<\.\.>|<->|\.\.>|->|→|⇄|↔|⇢)\s*(.+?)\s*(?:[：:]\s*(.*))?$/;
+  const RELATION_ARROW_KIND = { '→': [false, false], '->': [false, false], '⇄': [false, true], '↔': [false, true], '<->': [false, true], '⇢': [true, false], '..>': [true, false], '<..>': [true, true] };
+  const asRelationArrow = line => {
+    const m = RELATION_ARROW.exec(line);
+    if (!m) return null;
+    const [dotted, both] = RELATION_ARROW_KIND[m[2]];
+    return { fromName: m[1].trim(), toName: m[3].trim(), dotted, both, label: (m[4] || '').trim() };
+  };
+  // 型・人物・矢印から、相関図のブロックを作る。決まりを外れたら { error: 理由 }
+  function buildRelationBlock(head, names, rawArrows) {
+    const spec = RELATION_LAYOUTS[head];
+    if (!spec) return { error: `知らない型です(${head})。「三角形」「横一列」「中心型」のどれかにしてください` };
+    if (names.length < spec.min || names.length > spec.max) return { error: `${head}は、人物が${spec.min === spec.max ? spec.min : spec.min + '〜' + spec.max}人です(いまは${names.length}人)` };
+    if (new Set(names).size !== names.length) return { error: '同じ名前の人物が、2回あります' };
+    const maxName = spec.layout === 'chain' && names.length === 3 ? 6 : 7;
+    const longName = names.find(n => [...n].length > maxName);
+    if (longName) return { error: `人物の名前が長すぎます(${longName}。${maxName}文字まで)` };
+    if (!rawArrows.length) return { error: '矢印が、1本もありません' };
+    if (rawArrows.length > RELATION_MAX_ARROWS) return { error: `矢印が多すぎます(${RELATION_MAX_ARROWS}本まで)` };
+    const arrows = [];
+    for (const a of rawArrows) {
+      const from = names.indexOf(a.fromName), to = names.indexOf(a.toName);
+      if (from < 0 || to < 0) return { error: `矢印の人物が、人物の一覧にありません(${from < 0 ? a.fromName : a.toName})` };
+      if (from === to) return { error: `同じ人物への矢印です(${a.fromName})` };
+      if ([...a.label.replace(/\*\*/g, '')].length > RELATION_MAX_LABEL) return { error: `矢印のラベルが長すぎます(${RELATION_MAX_LABEL}文字まで)` };
+      arrows.push({ from, to, dotted: a.dotted, both: a.both, label: a.label });
+    }
+    // 同じ2人の間は、2本まで。2本のときは、逆向きの1本ずつ(両方向の矢印は、1本で足りる)
+    const byPair = {};
+    for (const a of arrows) { const k = Math.min(a.from, a.to) + '-' + Math.max(a.from, a.to); (byPair[k] = byPair[k] || []).push(a); }
+    for (const list of Object.values(byPair)) {
+      if (list.length > 2) return { error: '同じ2人の間の矢印が、3本以上あります(2本まで)' };
+      if (list.length === 2 && (list[0].both || list[1].both || list[0].from === list[1].from)) return { error: '同じ2人の間に2本引くときは、向きが逆の矢印を1本ずつにしてください' };
+    }
+    // 中心型で、人物が4人のとき、向かい合う2人(左上と右下、右上と左下)は、中心の人物を通ってしまうので、矢印を引けない
+    if (spec.layout === 'hub' && names.length === 5) {
+      const opposite = a => { const d = Math.abs(a.from - a.to); return a.from > 0 && a.to > 0 && d === 2; };
+      if (arrows.some(opposite)) return { error: '中心型で、向かい合う2人の間には、矢印を引けません(中心の人物を通ります)' };
+    }
+    return { block: { type: 'relation', layout: spec.layout, nodes: names.slice(), arrows } };
+  }
+
+  // ---- 相関図の配置(画面に描く前の、位置と大きさの計算。文字の幅は、全角を1・半角を0.58の目安で数える) ----
+  const REL_W = 328, REL_NH = 34, REL_NAME_FS = 13.5, REL_LABEL_FS = 11.5, REL_LINE_H = 15, REL_ARC = 34, REL_PAIR = 8;
+  const relClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const relCharW = (ch, fs) => { const c = ch.codePointAt(0); return fs * (c <= 0x7f ? 0.58 : (c >= 0xff61 && c <= 0xff9f) ? 0.5 : 1); };
+  const relStrW = (str, fs) => { let w = 0; for (const ch of str) w += relCharW(ch, fs); return w; };
+  const REL_NO_LINE_START = '、。，．）」』】！？!?ー,.)';
+  // ラベルを、文字数で折り返す。chars: [{ ch, mark }]。最大3行(あふれる分は、最後の行を「…」で切る)
+  function relWrap(chars, maxW, fs) {
+    const lines = [[]]; let w = 0;
+    for (const c of chars) {
+      const cw = relCharW(c.ch, fs), cur = lines[lines.length - 1];
+      if (cur.length && w + cw > maxW && !REL_NO_LINE_START.includes(c.ch)) { lines.push([]); w = 0; }
+      lines[lines.length - 1].push(c); w += cw;
+    }
+    if (lines.length > 3) {
+      const keep = lines.slice(0, 3), last = keep[2];
+      while (last.length && relStrW(last.map(c => c.ch).join('') + '…', fs) > maxW) last.pop();
+      last.push({ ch: '…', mark: false });
+      return keep;
+    }
+    return lines;
+  }
+  // 人物の位置(中心)と、箱の幅。型ごとに決まった形
+  function relPlaceNodes(layout, names) {
+    const n = names.length, maxName = Math.max(...names.map(x => [...x].length));
+    const need = relStrW('あ'.repeat(maxName), REL_NAME_FS) + 16;
+    if (layout === 'triangle') { const nw = relClamp(need, 60, 92); return { nw, centers: [[164, 34], [nw / 2 + 6, 196], [REL_W - nw / 2 - 6, 196]] }; }
+    if (layout === 'chain') {
+      if (n === 2) { const nw = relClamp(need, 60, 100); return { nw, centers: [[nw / 2 + 12, 100], [REL_W - nw / 2 - 12, 100]] }; }
+      const nw = relClamp(need, 56, 80); return { nw, centers: [[nw / 2 + 2, 100], [164, 100], [REL_W - nw / 2 - 2, 100]] };
+    }
+    const nw = relClamp(need, 60, 92), L = nw / 2 + 4, R = REL_W - nw / 2 - 4;   // 中心型: 1人目が中心。残りは、左上から時計回り
+    const around = n === 4 ? [[L, 30], [R, 30], [164, 238]] : [[L, 30], [R, 30], [R, 234], [L, 234]];
+    return { nw, centers: [[164, 132], ...around] };
+  }
+  // 箱の外側(3px手前)で止める: 中心 c から、相手の中心 o の方向へ出る線が、箱の縁と交わる点
+  function relEdge(c, o, hw, hh, gap) {
+    const dx = o[0] - c[0], dy = o[1] - c[1], L = Math.hypot(dx, dy);
+    if (!L) return [c[0], c[1]];
+    const t = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+    return [c[0] + dx * t + dx / L * gap, c[1] + dy * t + dy / L * gap];
+  }
+  // 戻り値: { viewBox: [x, y, w, h], nodes: [{ name, cx, cy, w, h, root, fontSize }],
+  //           arrows: [{ d, dotted, both }], labels: [{ cx, cy, w, h, lines: [{ text, y, marks: [{ x, w }] }] }] }
+  function layoutRelation(block) {
+    const names = block.nodes, { nw, centers } = relPlaceNodes(block.layout, names);
+    const maxName = Math.max(...names.map(x => [...x].length));
+    const fontSize = Math.min(REL_NAME_FS, (nw - 12) / maxName);
+    const nodes = names.map((name, i) => ({ name, cx: centers[i][0], cy: centers[i][1], w: nw, h: REL_NH, root: i === 0, fontSize }));
+    const pairKey = a => Math.min(a.from, a.to) + '-' + Math.max(a.from, a.to);
+    const pairCount = {}; block.arrows.forEach(a => { pairCount[pairKey(a)] = (pairCount[pairKey(a)] || 0) + 1; });
+    const arcSeen = { up: 0 };
+    const skips = block.layout === 'chain' ? block.arrows.filter(a => Math.abs(a.from - a.to) === 2).length : 0;
+    const arrows = [], labels = [];
+    block.arrows.forEach(a => {
+      const A = centers[a.from], B = centers[a.to];
+      let d, mid, avail, side = [0, 0], below = false;
+      if (block.layout === 'chain' && Math.abs(a.from - a.to) === 2) {   // 間の人物を飛び越える: 曲線(1本目は上、2本目は下)
+        const down = arcSeen.up++ === 1, sgn = down ? 1 : -1, y0 = A[1] + sgn * (REL_NH / 2 + 3);
+        // 両端が垂直に立つ曲線(3次): 矢じりが、人物の箱へ、まっすぐ向く。頂点は、y0 から REL_ARC だけ外側
+        const p = [A[0], y0], q = [B[0], y0], hh = y0 + sgn * REL_ARC * 4 / 3;
+        d = `M${p[0].toFixed(1)},${p[1].toFixed(1)} C${p[0].toFixed(1)},${hh.toFixed(1)} ${q[0].toFixed(1)},${hh.toFixed(1)} ${q[0].toFixed(1)},${q[1].toFixed(1)}`;
+        mid = [(p[0] + q[0]) / 2, y0 + sgn * REL_ARC]; avail = 150;
+      } else {
+        let p = relEdge(A, B, nw / 2, REL_NH / 2, 0), q = relEdge(B, A, nw / 2, REL_NH / 2, 3);
+        p = relEdge(A, B, nw / 2, REL_NH / 2, a.both ? 3 : 0);
+        if (pairCount[pairKey(a)] === 2) {   // 同じ2人の間に、逆向きの2本: 平行にずらす。ラベルは、外側へ
+          const lo = a.from < a.to ? A : B, hi = a.from < a.to ? B : A, L = Math.hypot(hi[0] - lo[0], hi[1] - lo[1]);
+          const perp = [-(hi[1] - lo[1]) / L, (hi[0] - lo[0]) / L], sg = a.from < a.to ? 1 : -1;
+          p = [p[0] + perp[0] * REL_PAIR * sg, p[1] + perp[1] * REL_PAIR * sg]; q = [q[0] + perp[0] * REL_PAIR * sg, q[1] + perp[1] * REL_PAIR * sg];
+          side = [perp[0] * sg, perp[1] * sg];
+        }
+        d = `M${p[0].toFixed(1)},${p[1].toFixed(1)} L${q[0].toFixed(1)},${q[1].toFixed(1)}`;
+        mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+        const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        avail = Math.max(len - (side[0] || side[1] ? 12 : 44), 44);   // 線の上に札を置くときは、両端の矢じりが隠れないよう、線より短くする
+        // 横一列で3人: 隣り合う人物の間は狭い。札は、箱の列の「下」に置く(矢印と矢じりを隠さない)。上下に曲線が2本あるときだけは、線の上に置く
+        if (block.layout === 'chain' && names.length === 3 && skips < 2 && !(side[0] || side[1])) {
+          below = true; avail = Math.min(Math.abs(centers[1][0] - centers[0][0]) - 16, 150);
+        }
+      }
+      arrows.push({ d, dotted: a.dotted, both: a.both });
+      if (a.label) {
+        const chars = []; splitTipBold(a.label).forEach(seg => { for (const ch of seg.text) chars.push({ ch, mark: seg.bold }); });
+        const lines = relWrap(chars, Math.min(avail, 150), REL_LABEL_FS);
+        const widths = lines.map(l => relStrW(l.map(c => c.ch).join(''), REL_LABEL_FS));
+        const w = Math.max(...widths) + 10, h = lines.length * REL_LINE_H + 6;
+        const off = (side[0] || side[1]) ? REL_PAIR + h / 2 + 2 : 0;
+        const cx = mid[0] + side[0] * off, cy = below ? A[1] + REL_NH / 2 + 5 + h / 2 : mid[1] + side[1] * off;
+        labels.push({ cx, cy, w, h, lines: lines.map((l, i) => {
+          const text = l.map(c => c.ch).join(''), x0 = cx - widths[i] / 2, marks = []; let x = x0, run = null;
+          l.forEach(c => { const cw = relCharW(c.ch, REL_LABEL_FS); if (c.mark) { if (!run) run = { x, w: 0 }; run.w += cw; } else if (run) { marks.push(run); run = null; } x += cw; });
+          if (run) marks.push(run);
+          return { text, y: cy - h / 2 + 3 + REL_LINE_H * i + REL_LINE_H - 3.5, marks };
+        }) });
+      }
+    });
+    // 全体の範囲(上下は、描いたものに合わせる。左右は、いつも 0〜328)
+    let top = Infinity, bottom = -Infinity;
+    nodes.forEach(n => { top = Math.min(top, n.cy - n.h / 2); bottom = Math.max(bottom, n.cy + n.h / 2); });
+    labels.forEach(l => { top = Math.min(top, l.cy - l.h / 2); bottom = Math.max(bottom, l.cy + l.h / 2); });
+    arrows.forEach(a => { (a.d.match(/-?\d+(\.\d+)?,-?\d+(\.\d+)?/g) || []).forEach(pt => { const y = +pt.split(',')[1]; top = Math.min(top, y); bottom = Math.max(bottom, y); }); });
+    top = Math.floor(top - 6); bottom = Math.ceil(bottom + 6);
+    return { viewBox: [0, top, REL_W, bottom - top], nodes, arrows, labels };
   }
 
   // フローチャートの枠の番号: 1〜20は、丸数字(①〜⑳)。それより大きい数は、ふつうの数字

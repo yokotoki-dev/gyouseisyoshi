@@ -113,6 +113,19 @@
   .tree-node.d0 { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
   .tree-node.d1 { background: #eef2f8; border-color: var(--primary-light); font-weight: 700; }
   .tip-tree .d0 strong { background: none; color: #ffe08a; }
+  /* 相関図(ポイント): SVG。人物の箱・矢印・ラベルの札。色や線は、ここで付ける(位置や大きさは、図ごとに、SVGの属性で決まる) */
+  .tip-relation { margin: 0 0 14px; }
+  .rel-svg { display: block; width: 100%; max-width: 328px; height: auto; margin: 0 auto; overflow: visible; }
+  .rel-node rect { fill: #eef2f8; stroke: var(--primary-light); stroke-width: 1.2; }
+  .rel-node text { fill: var(--ink); font-weight: 700; text-anchor: middle; font-family: inherit; }
+  .rel-node.root rect { fill: var(--primary); stroke: var(--primary); }
+  .rel-node.root text { fill: #fff; }
+  .rel-arrow { fill: none; stroke: var(--primary-light); stroke-width: 1.8; }
+  .rel-arrow.dotted { stroke-dasharray: 5 4; }
+  .rel-ah { fill: var(--primary-light); }
+  .rel-pill { fill: #faf7f0; stroke: var(--border); stroke-width: 1; }
+  .rel-label text { fill: var(--ink); font-weight: 700; text-anchor: middle; font-family: inherit; }
+  .rel-mark { fill: #ffe08a; }
   .tip-body strong, .memo-view strong { font-weight: 700; background: linear-gradient(transparent 58%, #ffe08a 58%); }  /* 蛍光ペン風の下線 */
   .memo { margin: 0 0 16px; }
   .memo-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; }

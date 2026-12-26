@@ -1837,6 +1837,50 @@
     $('tip-body').hidden = true;
     $('tip-body').innerHTML = '';
   }
+  // 相関図(SVG)。位置や大きさの計算は、pure.js の layoutRelation。ここでは、その結果を、SVGの要素にするだけ。
+  // 文字は、すべて textContent で入れる(HTMLとして解釈させない)。色や線は、CSSのクラスで付ける(style属性は使わない)
+  let relationSeq = 0;
+  function buildRelationSvg(block) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const L = layoutRelation(block);
+    const el = (parent, name, attrs, text) => {
+      const e = document.createElementNS(NS, name);
+      Object.keys(attrs || {}).forEach(k => e.setAttribute(k, attrs[k]));
+      if (text !== undefined) e.textContent = text;
+      if (parent) parent.appendChild(e);
+      return e;
+    };
+    const n1 = v => Math.round(v * 10) / 10;
+    const svg = el(null, 'svg', { viewBox: L.viewBox.join(' '), class: 'rel-svg', role: 'img', 'aria-label': describeRelation(block) });
+    const markerId = 'rel-ah-' + (++relationSeq);
+    const marker = el(el(svg, 'defs'), 'marker', { id: markerId, viewBox: '0 0 10 10', refX: '8.5', refY: '5', markerWidth: '7.5', markerHeight: '7.5', orient: 'auto-start-reverse' });
+    el(marker, 'path', { d: 'M0,0 L10,5 L0,10 z', class: 'rel-ah' });
+    L.nodes.forEach(n => {
+      const g = el(svg, 'g', { class: 'rel-node' + (n.root ? ' root' : '') });
+      el(g, 'rect', { x: n1(n.cx - n.w / 2), y: n1(n.cy - n.h / 2), width: n1(n.w), height: n.h, rx: 7 });
+      el(g, 'text', { x: n1(n.cx), y: n1(n.cy + n.fontSize * 0.37), 'font-size': n1(n.fontSize) }, n.name);
+    });
+    L.arrows.forEach(a => {
+      const attrs = { d: a.d, class: 'rel-arrow' + (a.dotted ? ' dotted' : ''), 'marker-end': 'url(#' + markerId + ')' };
+      if (a.both) attrs['marker-start'] = 'url(#' + markerId + ')';
+      el(svg, 'path', attrs);
+    });
+    L.labels.forEach(lb => {
+      const g = el(svg, 'g', { class: 'rel-label' });
+      el(g, 'rect', { class: 'rel-pill', x: n1(lb.cx - lb.w / 2), y: n1(lb.cy - lb.h / 2), width: n1(lb.w), height: n1(lb.h), rx: Math.min(lb.h / 2, 11) });
+      lb.lines.forEach(line => line.marks.forEach(m => el(g, 'rect', { class: 'rel-mark', x: n1(m.x), y: n1(line.y - 4), width: n1(m.w), height: 6 })));
+      lb.lines.forEach(line => el(g, 'text', { x: n1(lb.cx), y: n1(line.y), 'font-size': 11.5 }, line.text));
+    });
+    return svg;
+  }
+  // 画面を読み上げる人のための、図の説明(「本人から代理人へ。代理権を授与」のような文)
+  function describeRelation(block) {
+    const arrows = block.arrows.map(a => {
+      const from = block.nodes[a.from], to = block.nodes[a.to], label = a.label.replace(/\*\*/g, '');
+      return (a.both ? `${from}と${to}` : `${from}から${to}へ`) + (label ? `。${label}` : '');
+    });
+    return '相関図。' + arrows.join('。') + '。';
+  }
   // ポイントがあるテーマだけ、ボタンを出す。取得に失敗したとき(通信エラー・まだ表がない)も、ボタンは出さない(学習の邪魔をしない)
   function showTip(result) {
     hideTip();
@@ -1893,6 +1937,12 @@
         $('tip-body').appendChild(wrap);
         return;
       }
+      if (block.type === 'relation') {
+        const wrap = makeEl('div', 'tip-relation', '');
+        wrap.appendChild(buildRelationSvg(block));
+        $('tip-body').appendChild(wrap);
+        return;
+      }
       if (block.type === 'flow') {
         // フローチャート: 枠(質問・手順)を上から下へ並べ、答えの行(ラベル → 結果 / ラベル ↓)を、枠の下に付ける。
         // 位置の指定(style属性)は使わず、見た目は、すべてCSSのクラスで決める(スマホの幅では、枝を横に並べず、縦に積む)
@@ -1923,6 +1973,7 @@
         return;
       }
       // 段落: 改行1つ = 同じ段落の中の改行(<br>)/ 空行 = 次の段落(<p>)。段落の間だけ、間をあける
+      if (block.relationError) console.warn('相関図を図にできませんでした(文字のまま出します):', block.relationError);
       const p = makeEl('p', '', '');
       block.lines.forEach((line, i) => {
         if (i > 0) p.appendChild(document.createElement('br'));
