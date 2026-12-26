@@ -31,10 +31,22 @@
     return Math.max(0, Math.floor(ms / 86400000));
   }
 
-  // テーマ1つの、おすすめの点数。t: { accuracy(0〜1、未挑戦はnull), attemptCount, lastAnsweredAt, questionCount }
-  function getRecommendScore(t, now) {
+  // おすすめが見る「正答率」と、その回答数。
+  // 直近の正答率(1回目の解答だけ・新しい順に20件。user_theme_recent_accuracy)があれば、それを使う。やり直しの正解で高く見えず、苦手を克服したら、早く反映される。
+  // ビューが、まだ無い・取れないとき(recentCount が未設定)は、これまで通り、累計の正答率で代用する。
+  // 戻り値: { accuracy(0〜1、未挑戦はnull), count(その正答率の、もとになった回答数), recent(直近の正答率か) }
+  function getRecommendAccuracy(t) {
+    if (t.recentCount > 0 && t.recentAccuracy !== null && t.recentAccuracy !== undefined) {
+      return { accuracy: t.recentAccuracy, count: t.recentCount, recent: true };
+    }
     const attempts = t.attemptCount || 0;
     const accuracy = attempts > 0 && t.accuracy !== null && t.accuracy !== undefined ? t.accuracy : null;
+    return { accuracy, count: accuracy === null ? 0 : attempts, recent: false };
+  }
+
+  // テーマ1つの、おすすめの点数。t: { accuracy(0〜1、未挑戦はnull), attemptCount, recentAccuracy, recentCount, lastAnsweredAt, questionCount }
+  function getRecommendScore(t, now) {
+    const { accuracy, count: attempts } = getRecommendAccuracy(t);
     // 未挑戦の苦手さは、「分からない」として、中間(0.5)に置く
     const smoothed = accuracy === null ? 0.5 : (accuracy * attempts + 0.5 * RECOMMEND_PRIOR_ANSWERS) / (attempts + RECOMMEND_PRIOR_ANSWERS);
     const weak = 1 - smoothed;
@@ -46,10 +58,11 @@
 
   // おすすめの理由(一覧の右側・問題画面に出す短い文)
   function getRecommendReason(t, now) {
-    if (!(t.attemptCount > 0) || t.accuracy === null || t.accuracy === undefined) return '未挑戦';
+    const { accuracy, recent } = getRecommendAccuracy(t);
+    if (accuracy === null) return '未挑戦';
     const days = daysSinceAnswered(t.lastAnsweredAt, now);
     const when = days === null ? '' : days === 0 ? '・今日' : `・${days}日前`;
-    return `正答率 ${Math.round(t.accuracy * 100)}%${when}`;
+    return `${recent ? '直近の正答率' : '正答率'} ${Math.round(accuracy * 100)}%${when}`;
   }
 
   // 開けないテーマ(未購入の、有料テーマ)か。おすすめでは、後回しにする(開けないテーマを、すすめても、意味がないため)

@@ -112,7 +112,7 @@
   let memoSaveTimer = null;
   let memoSaveChain = Promise.resolve(); // 保存を、順番に1つずつ行うための鎖
 
-  // 問題画面での「次へ・ランダム」の対象範囲(一覧画面での絞り込みを、テーマを開いたときに引き継ぐ)
+  // 問題画面での「次へ」の対象範囲(一覧画面での絞り込みを、テーマを開いたときに引き継ぐ)
   let activeThemeCategoryIds = new Set();   // 空 = すべて
   let activeThemeBookmarkOnly = false;
   let activeThemeMemoOnly = false;
@@ -363,6 +363,8 @@
           hasMemo: false,
           accuracy: null,
           attemptCount: 0,
+          recentAccuracy: null,  // 直近の正答率(1回目の解答だけ・新しい順に20件。おすすめだけが使う。ビューが無いときは、未設定のまま)
+          recentCount: 0,
           lastAnsweredAt: null,
           questionCount: questionCountById[t.id] || 0,
           cardCount: 0,          // 解けるカードの枚数(学習の記録の集計。DBの関数が使えないときは、0のまま)
@@ -385,6 +387,8 @@
         t.hasMemo = false;
         t.accuracy = null;
         t.attemptCount = 0;
+        t.recentAccuracy = null;
+        t.recentCount = 0;
         t.lastAnsweredAt = null;
         t.cardCount = 0;
         t.answeredCards = 0;
@@ -400,12 +404,15 @@
     const [
       { data: bookmarks, error: bookmarkErr },
       { data: accuracyRows, error: accuracyErr },
+      { data: recentRows, error: recentErr },
       { data: noteRows, error: noteErr },
       { data: summaryRows, error: summaryErr },
       { data: dailyRows, error: dailyErr }
     ] = await Promise.all([
       supabaseClient.from('user_bookmarks').select('theme_id').eq('user_id', user.id),
       supabaseClient.from('user_theme_accuracy').select('theme_id, total, correct, last_answered_at').eq('user_id', user.id),
+      // おすすめ用の直近の正答率(migration-recent-accuracy.sql)。1回目の解答だけ・新しい順に20件
+      supabaseClient.from('user_theme_recent_accuracy').select('theme_id, recent_total, recent_correct').eq('user_id', user.id),
       supabaseClient.from('user_theme_notes').select('theme_id').eq('user_id', user.id),   // メモがあるテーマ(中身は、取らない)
       // 学習の記録の集計(migration-progress.sql)。「何回連続で正解したら、連続正解か」は、アプリの定数を、そのまま渡す
       supabaseClient.rpc('get_progress_summary', { target: STREAK_TARGET }),
@@ -414,6 +421,8 @@
     ]);
     if (bookmarkErr) console.error('ブックマーク取得エラー:', bookmarkErr);
     if (accuracyErr) console.error('正答率取得エラー:', accuracyErr);
+    // 直近の正答率が取れないとき(SQLが、まだ流されていない・通信の失敗)は、おすすめが、累計の正答率で代用する
+    if (recentErr) console.warn('直近の正答率を取得できませんでした(累計の正答率で代用します):', recentErr.message);
     if (noteErr) console.error('メモ一覧の取得エラー:', noteErr);
     // 集計が取れないとき(SQLが、まだ流されていない・通信の失敗)でも、一覧・出題は、これまで通り動く(学習の記録の表示だけ、出さない)
     if (summaryErr) console.warn('学習の記録の集計を取得できませんでした(表示しません):', summaryErr.message);
@@ -427,6 +436,8 @@
     const memoThemeIds = new Set((noteRows || []).map(r => r.theme_id));
     const statsById = {};
     (accuracyRows || []).forEach(row => { statsById[row.theme_id] = row; });
+    const recentById = {};
+    (!recentErr && Array.isArray(recentRows) ? recentRows : []).forEach(row => { recentById[row.theme_id] = row; });
 
     themeSequence.forEach(t => {
       const stats = statsById[t.id];
@@ -436,6 +447,10 @@
       t.hasMemo = memoThemeIds.has(t.id);
       t.attemptCount = total;
       t.accuracy = total > 0 ? correct / total : null; // 未挑戦はnull
+      const recent = recentById[t.id];
+      const recentTotal = recent ? Number(recent.recent_total) || 0 : 0;
+      t.recentCount = recentTotal;
+      t.recentAccuracy = recentTotal > 0 ? (Number(recent.recent_correct) || 0) / recentTotal : null;
       t.lastAnsweredAt = stats?.last_answered_at || null; // 未挑戦はnull
       const sum = summaryById[t.id];
       t.cardCount = sum ? Number(sum.card_count) || 0 : 0;
@@ -875,6 +890,8 @@
     if (theme) {
       theme.accuracy = null;
       theme.attemptCount = 0;
+      theme.recentAccuracy = null;
+      theme.recentCount = 0;
       theme.lastAnsweredAt = null;
     }
 
@@ -988,7 +1005,7 @@
     $('practice-view').hidden = false;
     updateModeBadges();
     updateShuffleToggleButton();
-    // 一覧画面で絞り込んでいたカテゴリ・ブックマーク・検索・並び順を、次へ・ランダムの対象範囲として引き継ぐ
+    // 一覧画面で絞り込んでいたカテゴリ・ブックマーク・検索・並び順を、「次へ」の対象範囲として引き継ぐ
     activeThemeCategoryIds = new Set(selectedCategoryIds);
     activeThemeBookmarkOnly = currentListFilter === 'bookmark';
     activeThemeMemoOnly = currentListFilter === 'memo';
@@ -1056,7 +1073,7 @@
     applyListFilter();
   }
 
-  // 一覧画面での絞り込み(カテゴリ・ブックマーク/メモあり/無料のみ・検索)を、次へ・ランダムの対象範囲に適用する
+  // 一覧画面での絞り込み(カテゴリ・ブックマーク/メモあり/無料のみ・検索)を、「次へ」の対象範囲に適用する
   // skipSort: 並べ替えをしない(テーマ順のまま)
   function getActiveThemePool(skipSort) {
     const pool = themeSequence.filter(t => {
@@ -1087,16 +1104,6 @@
     const currentIndex = pool.findIndex(t => t.id === currentThemeId);
     focusOnNextLoad = focusMode; focusKindOnNextLoad = focusKind;   // 「めざすカードだけ」のON/OFFと中身は、次のテーマにも引き継ぐ
     loadTheme(pool[(currentIndex + 1) % pool.length].id);
-  }
-
-  // 直前と同じテーマは避けつつ、無作為に1つ選ぶ(こちらも絞り込みの範囲内で行う)
-  async function goToRandomTheme() {
-    if (!await ensureThemeSequence()) return;
-    const pool = getActiveThemePool();
-    if (!pool.length) return;
-    const candidates = pool.length > 1 ? pool.filter(t => t.id !== currentThemeId) : pool;
-    focusOnNextLoad = focusMode; focusKindOnNextLoad = focusKind;
-    loadTheme(candidates[Math.floor(Math.random() * candidates.length)].id);
   }
 
   // 「おすすめのテーマへ」: 一覧での絞り込みの範囲内で、開けるテーマのうち、おすすめの点数が一番高いものを開く
@@ -2667,7 +2674,6 @@
     $('reset-progress-btn').addEventListener('click', resetThemeProgress);
     $('next-theme-btn').addEventListener('click', goToNextTheme);
     $('recommend-theme-btn').addEventListener('click', goToRecommendedTheme);
-    $('random-theme-btn').addEventListener('click', goToRandomTheme);
     $('redeem-code-btn').addEventListener('click', redeemCode);
     $('record-entry').addEventListener('click', showRecordView);
     $('record-back-btn').addEventListener('click', showListView);
