@@ -682,9 +682,10 @@
   }
 
   function buildThemeLink(t) {
-    let rightText;
+    let rightText, rightParts = null;
     if (sortMode === 'recommend') {
-      rightText = getRecommendReason(t, Date.now());
+      rightParts = getRecommendReasonParts(t, Date.now());   // 2行に分ける(幅が狭いスマホで、テーマ名が、1文字ずつ折り返さないように)
+      rightText = rightParts.join(' ');
     } else if (sortMode === 'lastAnswered') {
       rightText = formatLastAnsweredAt(t.lastAnsweredAt);
     } else if (sortMode === 'mastery') {
@@ -730,7 +731,15 @@
     }
 
     const right = makeEl('span', 'theme-link-right');
-    right.append(makeEl('span', 'theme-link-accuracy', rightText), makeEl('span', 'theme-link-arrow', '→'));
+    const accuracyEl = makeEl('span', 'theme-link-accuracy');
+    if (rightParts && rightParts.length === 2) {
+      accuracyEl.classList.add('two-line');
+      // 2つの間に、空白を1つ入れる(文字をコピー・検索したときに、1つの文として読める。見た目は、行が分かれる)
+      accuracyEl.append(makeEl('span', '', rightParts[0]), ' ', makeEl('span', '', rightParts[1]));
+    } else {
+      accuracyEl.textContent = rightText;
+    }
+    right.append(accuracyEl, makeEl('span', 'theme-link-arrow', '→'));
     link.append(main, right);
     // 連続正解のカードの数(ログイン後。集計が取れているテーマだけ)
     const pill = masteryFeatureOn() ? formatMasteryPill(t) : null;

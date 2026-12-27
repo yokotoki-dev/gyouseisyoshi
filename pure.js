@@ -57,12 +57,17 @@
   }
 
   // おすすめの理由(一覧の右側・問題画面に出す短い文)
-  function getRecommendReason(t, now) {
+  // 一覧の右側は、スマホでは幅が足りないので、2行に分けて出す(1行目=何の正答率か、2行目=数字と、いつ解いたか)。
+  // 戻り値: ['直近の正答率', '30%・6日前'] / ['未挑戦'](1行だけ)
+  function getRecommendReasonParts(t, now) {
     const { accuracy, recent } = getRecommendAccuracy(t);
-    if (accuracy === null) return '未挑戦';
+    if (accuracy === null) return ['未挑戦'];
     const days = daysSinceAnswered(t.lastAnsweredAt, now);
     const when = days === null ? '' : days === 0 ? '・今日' : `・${days}日前`;
-    return `${recent ? '直近の正答率' : '正答率'} ${Math.round(accuracy * 100)}%${when}`;
+    return [recent ? '直近の正答率' : '正答率', `${Math.round(accuracy * 100)}%${when}`];
+  }
+  function getRecommendReason(t, now) {
+    return getRecommendReasonParts(t, now).join(' ');
   }
 
   // 開けないテーマ(未購入の、有料テーマ)か。おすすめでは、後回しにする(開けないテーマを、すすめても、意味がないため)

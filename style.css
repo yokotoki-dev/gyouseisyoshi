@@ -168,6 +168,7 @@
     text-decoration: none;
     color: var(--ink);
     font-size: 14px;
+    column-gap: 10px;   /* テーマ名・印と、右側の文字の間(メモのアイコンが、右側に、くっつかないように) */
     transition: border-color .15s;
   }
   @media (hover: hover) { .theme-link:hover { border-color: var(--primary-light); } }
@@ -188,6 +189,10 @@
   .theme-link-memo { font-size: 13px; }
   .theme-link-right { display: flex; align-items: center; gap: 10px; }
   .theme-link-accuracy { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  /* おすすめ順: 「直近の正答率」と「30%・6日前」を、2行に積む(右側の幅を、約半分にして、テーマ名の幅を残す) */
+  .theme-link-accuracy.two-line { text-align: right; line-height: 1.35; }
+  .theme-link-accuracy.two-line > span { display: block; }
+  .theme-link-right { flex: none; }
   .theme-link-arrow { color: var(--muted); }
   .list-empty { color: var(--muted); font-size: 14px; text-align: center; padding: 24px 0; }
   .footer-link { text-align: center; margin-top: 32px; font-size: 12px; }
