@@ -28,6 +28,7 @@ body {
   font-weight: 500;
   line-height: 1.8;
   -webkit-text-size-adjust: 100%;
+  word-break: auto-phrase; /* 対応ブラウザでは、文節の途中で改行しない */
 }
 a { color: var(--navy-soft); }
 a:hover { color: var(--navy); }
