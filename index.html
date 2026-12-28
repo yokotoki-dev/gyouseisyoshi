@@ -3,59 +3,217 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ヨコトキ　行政書士</title>
-<meta name="description" content="ヨコトキは、行政書士試験の論点を、カードをバケツに仕分けながら横断して整理する学習アプリです。テキストや講座と併用できます。一部のテーマは無料でお試しいただけます。">
-<!-- 中身が固まるまでは、検索に載せない。公開の準備ができたら、下の1行を消す -->
+<title>ヨコトキ | 行政書士試験 横断整理特化型アプリ</title>
+<meta name="description" content="ヨコトキは、行政書士試験の論点を、カードの仕分けで横に並べて整理する、横断整理特化型アプリです。約400テーマ・4,000枚以上のカードを収録。メイン教材と組み合わせて使えます。">
+<!-- 公開の準備ができたら、下の1行を消す(検索に載るようになる) -->
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1c2e4a">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <!-- OGP(og:url / og:image など、SNSで共有したときの表示)は、ドメインが決まってから足す(絵は og-image.png に用意済み。絶対URLが必要なため) -->
-<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="lp.css">
 <script src="lp.js"></script>
 </head>
 <body>
-<div class="site">
-  <header class="site-header">
-    <a class="site-logo" href="./">ヨコトキ</a>
-    <nav class="site-nav" aria-label="メニュー">
-      <a href="./guide/">使い方</a>
-      <a class="btn btn-primary btn-small" href="./app/">アプリを開く</a>
-    </nav>
-  </header>
+<div class="lp">
 
-  <section class="hero">
-    <p class="draft-note">仮の文章</p>
-    <h1>論点を、横にならべて、<br>覚える。</h1>
-    <p>ヨコトキは、行政書士試験の論点を、カードをバケツに仕分けながら横断して整理する学習アプリです。テキストや講座と併用できます。</p>
+<!-- ===== ヘッダー ===== -->
+<header class="lp-header">
+  <a class="lp-logo" href="./">ヨコトキ</a>
+  <nav class="site-nav" aria-label="メニュー">
+    <a href="./guide/">使い方</a>
+    <a class="btn btn-primary btn-small" href="./app/">アプリを開く</a>
+  </nav>
+</header>
+
+<main>
+
+<!-- ===== 最初の画面 ===== -->
+<section class="hero">
+  <div class="hero-text">
+    <p class="kicker">行政書士試験 横断整理特化型アプリ</p>
+    <h1><span class="nw">論点を、</span><span class="nw">仕分けて、</span><br><span class="nw">記憶する</span></h1>
+    <p class="hero-lead"><span class="hero-pains">「問題集を何周しても、知識が定着しない」<br>「同じ論点なのに、聞かれ方が変わると解けない」<br>「似たような制度を、いつも混同してしまう」</span>ヨコトキは、バラバラの知識に「横串」を通し、論点を横に並べて仕分けることで、その壁を越える、<span class="mk-bold">横断整理特化型アプリ</span>です。</p>
     <div class="hero-buttons">
       <a class="btn btn-primary" href="./app/">無料で試す</a>
       <a class="btn btn-sub" href="./guide/">使い方を見る</a>
     </div>
-  </section>
+  </div>
+  <div class="hero-visual">
+    <div class="phone">
+      <img src="lp-img/hero-sort.gif" width="390" height="780" alt="仕分けモードの動き。正解、間違い、正解の順に、カードをバケツへ仕分けていく">
+    </div>
+  </div>
+</section>
 
-  <section class="section" id="concept">
-    <p class="draft-note">仮の文章</p>
-    <h2>コンセプト</h2>
-    <p>(準備中)ヨコトキが、何を目指したアプリなのかを書きます。</p>
-  </section>
+<!-- ===== 悩み ===== -->
+<section class="pain">
+  <h2 class="h2"><span class="nw">こんな壁に、</span><span class="nw">ぶつかっていませんか</span></h2>
+  <p class="pain-lead">多くの受験生は、具体的に何をすべきかが分からないまま、やみくもに問題を解き続けています。</p>
+  <div class="pain-cards">
+    <div class="pain-card">
+      <p class="pain-no">その1</p>
+      <p class="pain-title">問題集を何周しても、知識が定着しない</p>
+      <p class="pain-body">問題集の量はこなしているのに、模試の得点が伸び悩んでいませんか？「量より質」が大切だとは分かっていても、対策が明確になっていないのではないでしょうか。</p>
+    </div>
+    <div class="pain-card">
+      <p class="pain-no">その2</p>
+      <p class="pain-title"><span class="nw">同じ論点なのに、</span><span class="nw">聞かれ方が変わると解けない</span></p>
+      <p class="pain-body">表面的なキーワードや結論だけを暗記しておけば、既存の問題には対応できます。しかし、その知識は、違う角度から問われた場合でも、通用しますか？</p>
+    </div>
+    <div class="pain-card">
+      <p class="pain-no">その3</p>
+      <p class="pain-title">似たような制度を、いつも混同してしまう</p>
+      <p class="pain-body">取消しと撤回、無効と取消し。違いを、その場で説明できますか？　さらに行政法は、「準用」で規定を読み替える場面も多く、どこまでが同じで、どこからが違うのかが、いっそう複雑になります。</p>
+    </div>
+  </div>
+</section>
 
-  <section class="section" id="difference">
-    <p class="draft-note">仮の文章</p>
-    <h2>ほかの学び方との違い</h2>
-    <p>(準備中)差別化のポイントを書きます。</p>
-  </section>
+<!-- ===== 点から線へ ===== -->
+<section class="panel">
+  <h2 class="h2"><span class="nw">知識の点と点に、</span><span class="nw">横串を通す</span></h2>
+  <p class="panel-lead">1肢ずつ解く学習では、知識が「点」のままになりがちです。ヨコトキは、似た論点に横串を通し、横に並べて比べることで、違いが一目で分かる「線」にします。</p>
+  <div class="diagram">
+    <div class="dg dg-before">
+      <p class="dg-title">これまで(点)</p>
+      <div class="dg-topic p-topic1"><span class="dg-dot" aria-hidden="true"></span>審査請求</div>
+      <div class="dg-chip p-chip1">1年</div>
+      <div class="dg-chip p-chip2">3か月</div>
+      <div class="dg-topic p-topic2"><span class="dg-dot" aria-hidden="true"></span>取消訴訟</div>
+      <div class="dg-topic p-topic3"><span class="dg-dot" aria-hidden="true"></span>住民監査請求</div>
+      <div class="dg-chip p-chip3">6か月</div>
+      <p class="dg-note">別々に覚えると、論点と期間が結びつかない。</p>
+    </div>
+    <div class="dg dg-after">
+      <p class="dg-title">ヨコトキ(線)</p>
+      <div class="dg-line" aria-hidden="true"><span class="dg-node"></span><span class="dg-bar"></span><span class="dg-node"></span><span class="dg-bar"></span><span class="dg-node"></span></div>
+      <div class="dg-labels"><span class="l1">審査請求<b>3か月</b></span><span class="l2">取消訴訟<b>6か月</b></span><span class="l3">住民監査請求<b>1年</b></span></div>
+      <p class="dg-note dg-note-r">並べて比べると、主な期間の違いが見える。</p>
+    </div>
+  </div>
+</section>
 
-  <section class="section" id="price">
-    <p class="draft-note">仮の文章</p>
-    <h2>無料で試せる範囲と、価格</h2>
-    <p>(準備中)無料の範囲、価格、買い方を書きます。</p>
-  </section>
+<!-- ===== 2つのモード ===== -->
+<section class="modes">
+  <h2 class="h2">2つのモードで、整理する</h2>
+  <div class="mode-cards">
+    <div class="mode-card">
+      <div class="mode-text">
+        <p class="mode-no">MODE 1</p>
+        <h3 class="mode-name">仕分けモード</h3>
+        <p class="mode-desc">カードを選んで、論点ごとのバケツに仕分けます。仕分けを通して、知識の横断整理が進みます。</p>
+      </div>
+      <div class="mode-shot"><img src="lp-img/mode-sort.gif" width="390" height="780" loading="lazy" decoding="async" alt="仕分けモードの動き(行政行為の効力)。正解、間違い、正解の順に仕分ける"></div>
+    </div>
+    <div class="mode-card">
+      <div class="mode-text">
+        <p class="mode-no">MODE 2</p>
+        <h3 class="mode-name">閲覧モード</h3>
+        <p class="mode-desc">最初から全カードが仕分け済みの状態で並びます。論点名は隠れていて、タップで表示。まとめノートとしても使えます。</p>
+      </div>
+      <div class="mode-shot"><img src="lp-img/mode-view.gif" width="390" height="780" loading="lazy" decoding="async" alt="閲覧モードの動き(行政上の強制執行の比較)。論点名をタップすると表示され、カードをタップすると解説が出る"></div>
+    </div>
+  </div>
+</section>
 
-  <footer class="site-footer">
-    <p><a href="./guide/">使い方</a>　|　<a href="./terms.html">利用規約</a>　|　<a href="./privacy.html">プライバシーポリシー</a></p>
-  </footer>
+<!-- ===== ポイント(図解) ===== -->
+<section class="feature">
+  <p class="feature-label">KEY FEATURE</p>
+  <h2 class="h2 serif"><span class="nw">仕分けたあとは、</span><span class="nw"><span class="mk-gold">図解</span>で</span><span class="nw">違いを確かめる</span></h2>
+  <p class="feature-lead">すべてのテーマに、論点の違いを整理した「ポイント」があります。表・フロー・ツリー図・相関図などの図解もあり、迷いやすい箇所は、黄色いマーカーで強調しています。</p>
+  <div class="feature-grid">
+    <div class="fitem">
+      <p class="fitem-tag"><span>比較表</span></p>
+      <div class="fframe fade"><img src="lp-img/point-table.png" width="716" height="1080" loading="lazy" decoding="async" alt="ポイントの例。行政行為の取消しと撤回を、比較表で整理している"></div>
+    </div>
+    <div class="fitem">
+      <p class="fitem-tag"><span>フロー</span></p>
+      <div class="fframe fade"><img src="lp-img/point-flow.png" width="716" height="1598" loading="lazy" decoding="async" alt="ポイントの例。判断の手順を、フローで整理している"></div>
+    </div>
+    <div class="fitem">
+      <p class="fitem-tag"><span>ツリー図</span></p>
+      <div class="fframe"><img src="lp-img/point-tree.png" width="716" height="1135" loading="lazy" decoding="async" alt="ポイントの例。行政事件訴訟の中での、抗告訴訟の位置づけを、ツリー図で整理している"></div>
+    </div>
+    <div class="fitem">
+      <p class="fitem-tag"><span>相関図</span></p>
+      <div class="fframe fade"><img src="lp-img/point-relation.png" width="716" height="1800" loading="lazy" decoding="async" alt="ポイントの例。代理で、本人・代理人・相手方の関係を、相関図で整理している"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== メモ ===== -->
+<section class="panel memo">
+  <div class="memo-text">
+    <p class="eyebrow">MEMO</p>
+    <h2 class="h2 serif"><span class="nw">自分だけのメモを、</span><span class="nw">テーマごとに残せる</span></h2>
+    <p class="memo-desc">間違えやすい点、自分なりの覚え方、条文の番号。テーマごとに、メモを残せます。マーカーによる強調表示、URLリンクの貼り付けにも対応しています。</p>
+  </div>
+  <div class="memo-shot"><img src="lp-img/memo-sample.png" width="716" height="560" loading="lazy" decoding="async" alt="メモの画面。強調した文字、条文の番号、リンクになったURL"></div>
+</section>
+
+<!-- ===== 収録内容(数字を変えるときは、ここと、上の description を直す) ===== -->
+<section class="panel panel-tight contents">
+  <p class="eyebrow eyebrow-wide">CONTENTS</p>
+  <h2 class="h2 serif"><span class="mk">約400テーマ</span>・<span class="mk">4,000枚以上</span>のカードを収録</h2>
+  <div class="badges"><span class="badge">法令科目をすべて収録</span></div>
+  <div class="onetime"><span class="onetime-tag">買い切り</span><span class="onetime-text">一度購入すれば、翌年以降も追加料金なしでご利用いただけます</span></div>
+</section>
+
+<!-- ===== メイン教材との組み合わせ ===== -->
+<section class="panel panel-tight synergy">
+  <p class="eyebrow eyebrow-wide">SYNERGY</p>
+  <h2 class="h2 serif"><span class="nw">メイン教材と</span><span class="nw">組み合わせて、</span><span class="nw"><span class="mk">相乗効果</span>を生む</span></h2>
+  <div class="times">
+    <div class="times-card vertical">
+      <p class="times-head">縦に学ぶ</p>
+      <p class="times-name">テキスト・問題集</p>
+      <p class="times-desc">単元ごとに、順に学ぶ</p>
+    </div>
+    <div class="times-mark" aria-hidden="true">×</div>
+    <div class="times-card horizontal">
+      <p class="times-head">横に整理する</p>
+      <p class="times-name">ヨコトキ</p>
+      <p class="times-desc">単元をまたいで、論点を比較する</p>
+    </div>
+  </div>
+  <p class="times-result">＝ <span class="mk">知識がつながる</span></p>
+</section>
+
+<!-- ===== こんな方のための教材です ===== -->
+<section class="audience">
+  <div class="audience-main">
+    <h2>こんな方のための教材です</h2>
+    <ul>
+      <li>一通り学習したが、伸び悩んでいる方</li>
+      <li>多年度受験生の方</li>
+    </ul>
+  </div>
+  <div class="audience-note">
+    <p>初学者の方は、まずはテキストや問題集で全体像をつかんでから、お使いいただくことをおすすめします</p>
+  </div>
+</section>
+
+<!-- ===== 開発のきっかけ ===== -->
+<section class="story">
+  <h2>開発のきっかけ</h2>
+  <p>「演習量を増やしているのに得点が上がらない」<br>「同じ論点でいつもつまづく」<br>「似たような制度や数字がこんがらがってしまう」</p>
+  <p>これらは、開発者自身が受験勉強の中で痛感した壁であり、このアプリのアイデアが浮かんだのも、まさに勉強に悩んでいる最中でした。同じ壁にぶつかっている受験生の方の助けになればと思い、ヨコトキを開発しました。</p>
+</section>
+
+<!-- ===== 最後の案内 ===== -->
+<section class="cta">
+  <div class="cta-text"><h2>まずは、無料でお試しください</h2></div>
+  <a class="btn btn-primary" href="./app/">無料で試す</a>
+</section>
+
+</main>
+
+<!-- ===== フッター ===== -->
+<footer class="site-footer">
+  <a href="./guide/">使い方</a>　|　<a href="./terms.html">利用規約</a>　|　<a href="./privacy.html">プライバシーポリシー</a>
+</footer>
+
 </div>
 </body>
 </html>
