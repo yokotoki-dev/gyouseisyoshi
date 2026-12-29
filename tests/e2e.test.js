@@ -1304,7 +1304,11 @@ test('有料テーマ: 未購入はロック、解除コードで開く、購入
   eq(await a.locator('#lock-screen').isVisible(), true);
   eq(await a.locator('#buckets').isVisible(), false);
   eq(await count(a, '#bucket-bar:not([hidden])'), 0);
-  ok((await a.getAttribute('.lock-button', 'href')).startsWith('https://note.com/'), '購入ページへのリンクがありません');
+  // 商品ページのURLが、まだ空なら、「STORES で購入する」は出ない(リンク切れを見せない)。入っているなら、https:// で始まる
+  const storesUrl = (fs.readFileSync(path.join(SITE, 'app.js'), 'utf8').match(/const STORES_PRODUCT_URL = '([^']*)'/) || [])[1];
+  ok(storesUrl !== undefined && (storesUrl === '' || /^https:\/\//.test(storesUrl)), 'STORES_PRODUCT_URL が、空か https:// で始まる値になっていません');
+  eq(await a.locator('#lock-store-link').isVisible(), storesUrl !== '', '購入ボタンの表示が、URLの設定と合っていません');
+  if (storesUrl) eq(await a.getAttribute('#lock-store-link', 'href'), storesUrl);
   await a.fill('#redeem-code-input', 'GOOD'); await a.click('#redeem-code-btn'); await pause(a);
   eq(await a.textContent('#redeem-message'), '先にログインしてください。');
 

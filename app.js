@@ -15,8 +15,9 @@
   const SUPABASE_ANON_KEY = 'sb_publishable_YfXmxy7iZ_6B8mMRU2H39w_ky7HuS3N';
   const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  // 有料テーマのロック画面から飛ぶ、noteの記事のURL(公開前に、本物のURLへ置き換える)
-  const NOTE_ARTICLE_URL = 'https://note.com/YOUR_ARTICLE_URL';
+  // 有料テーマのロック画面から飛ぶ、STORESの商品ページのURL(商品ページができたら、ここに入れる)。
+  // 空のままなら、ロック画面の「STORES で購入する」ボタンは、出ない(リンク切れを見せないため)
+  const STORES_PRODUCT_URL = '';
   // 「間違いの報告」フォーム(Googleフォーム)。URLを空にすると、報告のリンクは出ない。
   // entry.数字 は、フォームの「⋮ > 事前入力したURLを取得」で作ったURLにある、質問ごとの番号
   const REPORT_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSe22JVe5J4cXIhJT4IPxh3skRX_vM41Zfq_5QXwUvhgLDojjA/viewform';
@@ -2812,7 +2813,8 @@
     });
   }
 
-  $('lock-note-link').href = NOTE_ARTICLE_URL;
+  if (STORES_PRODUCT_URL) $('lock-store-link').href = STORES_PRODUCT_URL;
+  else $('lock-store-link').hidden = true;
   $('lock-login-btn').innerHTML = GOOGLE_LOGIN_BUTTON_HTML;
   $('lock-login-btn').addEventListener('click', startGoogleLogin);
   setupEventListeners();
