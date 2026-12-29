@@ -36,6 +36,7 @@
 .g-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .g-table th, .g-table td { padding: 10px 12px; border-top: 1px solid var(--border); text-align: left; vertical-align: top; }
 .g-table th { width: 30%; font-weight: 700; color: var(--primary); }
+.g-chip { display: inline-block; padding: 2px 10px; border-radius: 20px; border: 1px solid var(--border); background: #fff; font-size: 12px; font-weight: 400; color: var(--ink); white-space: nowrap; line-height: 1.6; }
 .g-table tr:first-child th, .g-table tr:first-child td { border-top: 0; }
 @media (max-width: 600px) { .g-table th, .g-table td { display: block; width: auto; padding: 4px 0; border: 0; } .g-table tr { display: block; padding: 10px 0; border-top: 1px solid var(--border); } .g-table tr:first-child { border-top: 0; } }
 

@@ -178,6 +178,8 @@ h1, h2, h3, p, ul { margin-top: 0; }
 .free-name { margin: 0; font-family: var(--serif); font-size: 22px; font-weight: 700; line-height: 1.4; }
 .free-num { margin: 8px 0 0; font-size: 14px; }
 .free-num b { font-size: 24px; font-family: var(--serif); }
+.free-note { margin: 20px 0 0; font-size: 13.5px; color: #4a463d; }
+.fchip { display: inline-block; padding: 2px 10px; border-radius: 20px; border: 1px solid var(--line); background: #fff; font-size: .86em; color: #2a2a2a; white-space: nowrap; line-height: 1.6; }
 .free-btn { margin-top: 24px; }
 .hero-note { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 
