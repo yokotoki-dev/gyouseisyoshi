@@ -1,0 +1,48 @@
+/* 使い方ページ(guide/index.html)だけの見た目。土台は site.css。
+   スタイルは、ここに書く(HTML の中に style 属性・<style> は書かない。セキュリティの設定のため) */
+
+.g-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; padding: 0; list-style: none; }
+.g-toc a { display: inline-block; padding: 6px 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--card-bg); font-size: 13px; font-weight: 700; text-decoration: none; color: var(--primary); }
+.g-toc a:hover { background: #efe9dc; }
+
+.g-section { scroll-margin-top: 12px; padding: 22px 20px 12px; }
+.g-section h2 { display: flex; align-items: center; gap: 10px; font-size: 19px; margin: 0 0 6px; }
+.g-no { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 14px; font-weight: 700; }
+.g-lead { margin: 0 0 16px; font-size: 14px; color: #4a463d; }
+
+/* 手順(文章と画面を、並べる) */
+.g-step { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-start; margin: 0 0 20px; padding-top: 16px; border-top: 1px dashed var(--border); }
+.g-step-text { flex: 1 1 240px; min-width: 0; }
+.g-step-title { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--primary); }
+.g-step-title span { display: inline-block; margin-right: 6px; padding: 0 9px; border-radius: 999px; background: #efe9dc; font-size: 12px; }
+.g-step-text p { margin: 0 0 8px; font-size: 14px; }
+.g-shot { flex: 0 0 250px; max-width: 100%; margin: 0 auto; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.g-shot img { display: block; width: 100%; height: auto; }
+.g-shot-wide { flex-basis: 300px; }
+
+/* 手順を横に並べる(仕分け) */
+.g-cards { display: flex; flex-wrap: wrap; gap: 20px 16px; margin: 0 0 16px; padding-top: 16px; border-top: 1px dashed var(--border); }
+.g-card { flex: 1 1 190px; min-width: 0; }
+.g-card .g-shot { flex: none; margin: 0 0 10px; }
+.g-card p { margin: 0 0 6px; font-size: 13.5px; }
+.g-card .g-step-title { margin-bottom: 8px; font-size: 14.5px; }
+.g-card .g-step-title span { display: block; width: fit-content; margin: 0 0 4px; }
+
+/* 補足 */
+.g-note { margin: 10px 0 12px; padding: 10px 14px; border-radius: 10px; background: #f7f4ee; font-size: 13px; color: #4a463d; }
+.g-note p { margin: 0 0 4px; font-size: 13px; }
+.g-note p:last-child { margin-bottom: 0; }
+.g-note ul { margin: 4px 0 0; padding-left: 20px; }
+.g-note li { margin: 0 0 2px; font-size: 13px; }
+.mk { background: linear-gradient(transparent 58%, #ffe08a 58%); font-weight: 700; }
+.nw { white-space: nowrap; }
+
+.g-end { margin: 28px 0 0; text-align: center; }
+.g-end p { margin: 0 0 12px; font-size: 14px; }
+
+@media (max-width: 600px) {
+  .g-section { padding: 20px 16px 8px; }
+  .g-shot { flex-basis: 260px; }
+  .g-card { flex-basis: 100%; }
+  .g-card .g-shot { max-width: 300px; margin-left: auto; margin-right: auto; }
+}

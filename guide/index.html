@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>使い方 | ヨコトキ　行政書士</title>
-<meta name="description" content="ヨコトキ(行政書士試験の学習アプリ)の使い方です。カードの仕分け方、学習の記録の見方、解除コードの入れ方を説明します。">
+<meta name="description" content="ヨコトキ(行政書士試験の学習アプリ)の使い方です。ログイン、カードの仕分け方、ポイントの見方、メモの残し方を、画面つきで説明します。">
 <!-- 中身が固まるまでは、検索に載せない。公開の準備ができたら、下の1行を消す -->
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1c2e4a">
@@ -12,6 +12,7 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../guide.css">
 </head>
 <body>
 <div class="site">
@@ -24,28 +25,99 @@
   </header>
 
   <h1 class="page-title">使い方</h1>
-  <p class="page-lead">ヨコトキの使い方を説明します。</p>
-  <p class="draft-note">仮の文章</p>
+  <p class="page-lead">はじめて使う方のために、基本の4つの操作を説明します。</p>
+  <ul class="g-toc">
+    <li><a href="#login">ログイン</a></li>
+    <li><a href="#sort">カードを仕分ける</a></li>
+    <li><a href="#tip">ポイントを見る</a></li>
+    <li><a href="#memo">メモを残す</a></li>
+  </ul>
 
-  <section class="section" id="start">
-    <h2>はじめに</h2>
-    <p>(準備中)ログインのしかた、画面の見方を書きます。</p>
+  <!-- ===== 1. ログイン ===== -->
+  <section class="section g-section" id="login">
+    <h2><span class="g-no">1</span>ログイン</h2>
+    <p class="g-lead"><span class="nw">ログインしなくても、</span><span class="nw">カードを仕分けて</span><span class="nw">学習できます。</span><span class="nw">ログインすると、</span><span class="nw">次のことが</span><span class="nw">できるようになります。</span></p>
+    <div class="g-note">
+      <ul>
+        <li>学習の記録(周回、2連続正解、進み具合)が残り、見られます</li>
+        <li>テーマのブックマークを付けられます</li>
+        <li>テーマごとのメモを残せます</li>
+      </ul>
+    </div>
+    <div class="g-step">
+      <div class="g-step-text">
+        <p class="g-step-title">「Googleでログイン」を押す</p>
+        <p>画面の上にあるボタンを押し、Googleアカウントを選びます。ログインが終わると、元の画面に戻り、「✓ ログイン中」と表示されます。</p>
+        <p>ログインには、Googleアカウントが必要です。学習の記録は、あなただけに表示され、ほかの人には見えません。</p>
+      </div>
+      <div class="g-shot"><img src="img/login.png" width="780" height="430" alt="アプリの上部。「Googleでログイン」のボタンがある" loading="lazy" decoding="async"></div>
+    </div>
   </section>
 
-  <section class="section" id="sort">
-    <h2>カードを仕分ける</h2>
-    <p>(準備中)バケツへの仕分け方、正解・不正解のときの動きを書きます。</p>
+  <!-- ===== 2. カードの仕分け ===== -->
+  <section class="section g-section" id="sort">
+    <h2><span class="g-no">2</span>カードを仕分ける</h2>
+    <p class="g-lead"><span class="nw">テーマを選ぶと、</span><span class="nw">上に「バケツ」(分類名)、</span><span class="nw">下に「カード」が</span><span class="nw">並びます。</span><span class="nw">カードを、</span><span class="nw">正しいバケツに</span><span class="nw">仕分けます。</span></p>
+    <div class="g-cards">
+      <div class="g-card">
+        <p class="g-step-title"><span>手順1</span>カードをタップして選ぶ</p>
+        <div class="g-shot"><img src="img/sort-1.png" width="780" height="1352" alt="カードを1枚選んだ画面。選んだカードが青い枠で囲まれている" loading="lazy" decoding="async"></div>
+        <p>選んだカードは、青い枠で囲まれます。同じカードをもう一度タップすると、選択が外れます。</p>
+      </div>
+      <div class="g-card">
+        <p class="g-step-title"><span>手順2</span>入れたいバケツをタップする</p>
+        <div class="g-shot"><img src="img/sort-2.png" width="780" height="1352" alt="間違えた画面。選んだバケツが赤くなり、「違います」と表示され、カードの近くに赤い吹き出しで解説が出ている" loading="lazy" decoding="async"></div>
+        <p>間違えると、バケツが赤くなり、「✕ 違います」と表示されます。カードの近くに、解説が出ます。カードは元の場所に残るので、もう一度、選び直せます。</p>
+      </div>
+      <div class="g-card">
+        <p class="g-step-title"><span>手順3</span>正解すると、カードが入る</p>
+        <div class="g-shot"><img src="img/sort-3.png" width="780" height="1352" alt="正解した画面。カードが聴聞のバケツに入り、解説の吹き出しが出ている" loading="lazy" decoding="async"></div>
+        <p>カードがバケツの中に入り、解説が表示されます。仕分けたあとのカードも、タップすれば、いつでも解説を見返せます。</p>
+      </div>
+    </div>
+    <div class="g-note">
+      <p>先にバケツをタップして、次にカードをタップしても、仕分けられます。続けて、ほかのカードを、同じバケツに入れられます。</p>
+      <p>パソコンでは、カードをバケツまでドラッグしても、仕分けられます。</p>
+    </div>
   </section>
 
-  <section class="section" id="record">
-    <h2>学習の記録</h2>
-    <p>(準備中)周回、2連続正解、進み具合の見方を書きます。</p>
+  <!-- ===== 3. ポイント ===== -->
+  <section class="section g-section" id="tip">
+    <h2><span class="g-no">3</span>ポイントを見る</h2>
+    <p class="g-lead"><span class="nw">各テーマの下にある、</span><span class="nw">「💡 ポイント」を</span><span class="nw">タップすると、</span><span class="nw">論点の違いを</span><span class="nw">整理した解説が</span><span class="nw">開きます。</span></p>
+    <div class="g-step">
+      <div class="g-step-text">
+        <p>すべてのテーマに、ポイントがあります。表・フロー・ツリー図・相関図などの図解があるテーマも多く、迷いやすい箇所は、<span class="mk nw">黄色いマーカー</span>で強調しています。</p>
+        <p>仕分けで間違えたときに、開いて、違いを確かめてください。</p>
+      </div>
+      <div class="g-shot"><img src="img/tip.png" width="780" height="1380" alt="ポイントを開いた画面。文章と、判断の手順を整理したフロー図が表示されている" loading="lazy" decoding="async"></div>
+    </div>
   </section>
 
-  <section class="section" id="redeem">
-    <h2>解除コードの入れ方</h2>
-    <p>(準備中)note で購入したあと、有料のテーマを使えるようにする手順を書きます。</p>
+  <!-- ===== 4. メモ ===== -->
+  <section class="section g-section" id="memo">
+    <h2><span class="g-no">4</span>メモを残す</h2>
+    <p class="g-lead"><span class="nw">テーマごとに、</span><span class="nw">自分用のメモを</span><span class="nw">残せます。</span><span class="nw">ログインが、</span><span class="nw">必要です。</span></p>
+    <div class="g-step">
+      <div class="g-step-text">
+        <p class="g-step-title"><span>手順1</span>「📝 メモ」を開いて、「✏️ 編集」を押す</p>
+        <p>テーマの上のほうに、「📝 メモ」があります。タップして開き、「✏️ 編集」を押すと、書き込めます。</p>
+        <p class="g-step-title"><span>手順2</span>書く</p>
+        <p>入力した内容は、自動で保存されます。書き終えたら、「完了」を押します。</p>
+      </div>
+      <div class="g-shot"><img src="img/memo.png" width="780" height="741" alt="メモを編集している画面。「強調」のボタンと、入力欄がある" loading="lazy" decoding="async"></div>
+    </div>
+    <div class="g-note">
+      <p>目立たせたい文字を選んで、「強調」を押すと、前後に「**」が付きます。メモを閲覧するときは、<span class="mk nw">マーカー</span>で目立ちます。</p>
+      <p>URLを書くと、閲覧するときに、リンクになります。メモは、5,000文字まで書けます。</p>
+    </div>
   </section>
+
+  <!-- ===== 最後 ===== -->
+  <div class="g-end">
+    <p><span class="nw">間違いを見つけたときは、</span><span class="nw">各テーマの一番下にある</span><span class="nw">「このテーマの間違い・</span><span class="nw">ご要望を報告する」から、</span><span class="nw">お知らせください。</span></p>
+    <a class="btn btn-primary" href="../app/">アプリを開く</a>
+  </div>
 
   <footer class="site-footer">
     <p><a href="../">トップ</a>　|　<a href="../terms.html">利用規約</a>　|　<a href="../privacy.html">プライバシーポリシー</a></p>
