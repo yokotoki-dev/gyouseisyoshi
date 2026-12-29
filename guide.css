@@ -28,6 +28,21 @@
 .g-card .g-step-title { margin-bottom: 8px; font-size: 14.5px; }
 .g-card .g-step-title span { display: block; width: fit-content; margin: 0 0 4px; }
 
+/* 見出しの下の小見出し(別のやり方) */
+.g-sub { margin: 22px 0 4px; padding-top: 16px; border-top: 1px dashed var(--border); font-size: 16px; color: var(--primary); }
+.g-sub-lead { margin: 0 0 12px; font-size: 13.5px; color: #4a463d; }
+.g-cards-2 .g-card { flex-basis: 260px; }
+.g-cards-2 .g-shot { max-width: 300px; margin-left: 0; }
+.g-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.g-table th, .g-table td { padding: 10px 12px; border-top: 1px solid var(--border); text-align: left; vertical-align: top; }
+.g-table th { width: 30%; font-weight: 700; color: var(--primary); }
+.g-table tr:first-child th, .g-table tr:first-child td { border-top: 0; }
+@media (max-width: 600px) { .g-table th, .g-table td { display: block; width: auto; padding: 4px 0; border: 0; } .g-table tr { display: block; padding: 10px 0; border-top: 1px solid var(--border); } .g-table tr:first-child { border-top: 0; } }
+
+.g-step-bar { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-start; margin: 4px 0 8px; padding: 14px 16px; border-radius: 12px; background: #f7f4ee; }
+.g-step-bar .g-step-text { flex: 1 1 240px; min-width: 0; }
+.g-step-bar .g-step-text p { margin: 0 0 6px; font-size: 13.5px; }
+
 /* 補足 */
 .g-note { margin: 10px 0 12px; padding: 10px 14px; border-radius: 10px; background: #f7f4ee; font-size: 13px; color: #4a463d; }
 .g-note p { margin: 0 0 4px; font-size: 13px; }

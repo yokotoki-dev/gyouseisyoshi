@@ -2319,12 +2319,13 @@ test('LP: lp.js が見るログイン状態の保存名は、アプリが使うS
   ok(lp.includes(`sb-${ref}-auth-token`), `lp.js の保存名が、プロジェクト(${ref})と一致しません。プロジェクトを変えたときは、lp.js も直す`);
 });
 
-test('使い方ページ: 見た目が読み込まれ、4つの節(ログイン・仕分け・ポイント・メモ)・画像・トップ・アプリへのリンクがある。エラーはない', async () => {
+test('使い方ページ: 見た目が読み込まれ、6つの節(ログイン・仕分け・閲覧モード・ポイント・メモ・ほかの機能)・画像・トップ・アプリへのリンクがある。エラーはない', async () => {
   const p = await openSite('guide/');
   eq(await p.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(247, 244, 238)', 'CSSが当たっていません');
   eq(await count(p, 'h1.page-title'), 1);
-  eq(await p.locator('section.g-section').evaluateAll(es => es.map(e => e.id)), ['login', 'sort', 'tip', 'memo'], '4つの節がありません');
-  eq(await p.locator('.g-toc a').evaluateAll(as => as.map(a => a.getAttribute('href'))), ['#login', '#sort', '#tip', '#memo']);
+  eq(await p.locator('section.g-section').evaluateAll(es => es.map(e => e.id)), ['login', 'sort', 'view', 'tip', 'memo', 'others'], '6つの節がありません');
+  eq(await p.locator('.g-toc a').evaluateAll(as => as.map(a => a.getAttribute('href'))), ['#login', '#sort', '#view', '#tip', '#memo', '#others']);
+  eq(await count(p, '#others .g-table tr'), 10, '「ほかの機能」の表が、10行ではありません');
   await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 400) { scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); } });
   await p.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 10000 });
   eq(await p.evaluate(() => [...document.images].filter(i => i.naturalWidth === 0).length), 0, '読み込めていない画像があります');

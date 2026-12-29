@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>使い方 | ヨコトキ　行政書士</title>
-<meta name="description" content="ヨコトキ(行政書士試験の学習アプリ)の使い方です。ログイン、カードの仕分け方、ポイントの見方、メモの残し方を、画面つきで説明します。">
+<meta name="description" content="ヨコトキ(行政書士試験の学習アプリ)の使い方です。ログイン、カードの仕分け方、閲覧モード、ポイントの見方、メモの残し方、ほかの機能を、画面つきで説明します。">
 <!-- 中身が固まるまでは、検索に載せない。公開の準備ができたら、下の1行を消す -->
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1c2e4a">
@@ -25,12 +25,14 @@
   </header>
 
   <h1 class="page-title">使い方</h1>
-  <p class="page-lead">はじめて使う方のために、基本の4つの操作を説明します。</p>
+  <p class="page-lead">はじめて使う方のために、基本の操作を説明します。</p>
   <ul class="g-toc">
     <li><a href="#login">ログイン</a></li>
     <li><a href="#sort">カードを仕分ける</a></li>
+    <li><a href="#view">閲覧モード</a></li>
     <li><a href="#tip">ポイントを見る</a></li>
     <li><a href="#memo">メモを残す</a></li>
+    <li><a href="#others">ほかの機能</a></li>
   </ul>
 
   <!-- ===== 1. ログイン ===== -->
@@ -75,15 +77,61 @@
         <p>カードがバケツの中に入り、解説が表示されます。仕分けたあとのカードも、タップすれば、いつでも解説を見返せます。</p>
       </div>
     </div>
+    <div class="g-step g-step-bar">
+      <div class="g-step-text">
+        <p class="g-step-title">バケツが画面に収まらないとき</p>
+        <p>バケツの名前が画面の外に出ると、画面の下に、バケツの名前のボタンが出ます。カードを選んだあとは、上までスクロールし直さずに、このボタンを押して、仕分けられます。</p>
+      </div>
+      <div class="g-shot"><img src="img/bar.png" width="780" height="940" alt="画面の下に、バケツの名前のボタンが3つ並んでいる画面。カードが1枚選ばれている" loading="lazy" decoding="async"></div>
+    </div>
+    <h3 class="g-sub">別のやり方:先にバケツを選ぶ</h3>
+    <p class="g-sub-lead">同じバケツに入るカードを、続けて探したいときに向いています。</p>
+    <div class="g-cards">
+      <div class="g-card">
+        <p class="g-step-title"><span>手順1</span>入れたいバケツをタップする</p>
+        <div class="g-shot"><img src="img/bucket-1.png" width="780" height="1352" alt="バケツを1つ選んだ画面。選んだ「弁明の機会の付与」のバケツが、青い枠と青い背景で強調されている" loading="lazy" decoding="async"></div>
+        <p>選んだバケツが、強調されます。</p>
+      </div>
+      <div class="g-card">
+        <p class="g-step-title"><span>手順2</span>カードをタップする</p>
+        <div class="g-shot"><img src="img/bucket-2.png" width="780" height="1352" alt="バケツを選んだままカードをタップして、間違えた画面。バケツが赤くなり「違います」と表示され、赤い吹き出しで解説が出ている" loading="lazy" decoding="async"></div>
+        <p>タップしたカードが、そのバケツに入るかどうか、すぐに判定されます。正解ならバケツに入り、間違いなら、赤い表示と解説が出ます。</p>
+      </div>
+      <div class="g-card">
+        <p class="g-step-title"><span>手順3</span>続けて、ほかのカードをタップする</p>
+        <div class="g-shot"><img src="img/bucket-3.png" width="780" height="1352" alt="「聴聞」のバケツを選んだまま、3枚のカードが続けて、同じバケツに入った画面" loading="lazy" decoding="async"></div>
+        <p>バケツは選択されたままです。同じバケツに入るカードを、次々にタップして入れられます。やめるときは、同じバケツをもう一度タップします。</p>
+      </div>
+    </div>
     <div class="g-note">
-      <p>先にバケツをタップして、次にカードをタップしても、仕分けられます。続けて、ほかのカードを、同じバケツに入れられます。</p>
       <p>パソコンでは、カードをバケツまでドラッグしても、仕分けられます。</p>
     </div>
   </section>
 
-  <!-- ===== 3. ポイント ===== -->
+  <!-- ===== 3. 閲覧モード ===== -->
+  <section class="section g-section" id="view">
+    <h2><span class="g-no">3</span>閲覧モード</h2>
+    <p class="g-lead">最初から全カードが仕分け済みの状態で並ぶ、閲覧用のモードです。まとめノートとして使えます。</p>
+    <div class="g-cards g-cards-2">
+      <div class="g-card">
+        <p class="g-step-title"><span>手順1</span>「モード切替」を押す</p>
+        <div class="g-shot"><img src="img/view-1.png" width="780" height="1456" alt="閲覧モードの画面。「閲覧中」と表示され、すべてのカードが仕分け済みで、バケツの名前は「タップで表示」と隠れている" loading="lazy" decoding="async"></div>
+        <p>テーマの画面にある「モード切替」を押すと、「✏️ 仕分け中」が「👁 閲覧中」に変わります。一覧画面で切り替えると、次に開くテーマから閲覧モードになります。</p>
+      </div>
+      <div class="g-card">
+        <p class="g-step-title"><span>手順2</span>論点名をタップして確かめる</p>
+        <div class="g-shot"><img src="img/view-2.png" width="780" height="1456" alt="バケツの名前を表示した画面。「聴聞」の名前が見え、タップしたカードの解説が吹き出しで出ている" loading="lazy" decoding="async"></div>
+        <p>バケツの名前(論点名)は隠れています。「タップで表示」を押すと、名前が見えます。カードをタップすると、解説が出ます。まず自分で論点名を思い出してから、確かめる、という使い方ができます。</p>
+      </div>
+    </div>
+    <div class="g-note">
+      <p>仕分けはしないので、学習の記録には影響しません。仕分けに戻すときは、もう一度「モード切替」を押します。</p>
+    </div>
+  </section>
+
+  <!-- ===== 4. ポイント ===== -->
   <section class="section g-section" id="tip">
-    <h2><span class="g-no">3</span>ポイントを見る</h2>
+    <h2><span class="g-no">4</span>ポイントを見る</h2>
     <p class="g-lead"><span class="nw">各テーマの下にある、</span><span class="nw">「💡 ポイント」を</span><span class="nw">タップすると、</span><span class="nw">論点の違いを</span><span class="nw">整理した解説が</span><span class="nw">開きます。</span></p>
     <div class="g-step">
       <div class="g-step-text">
@@ -94,9 +142,9 @@
     </div>
   </section>
 
-  <!-- ===== 4. メモ ===== -->
+  <!-- ===== 5. メモ ===== -->
   <section class="section g-section" id="memo">
-    <h2><span class="g-no">4</span>メモを残す</h2>
+    <h2><span class="g-no">5</span>メモを残す</h2>
     <p class="g-lead"><span class="nw">テーマごとに、</span><span class="nw">自分用のメモを</span><span class="nw">残せます。</span><span class="nw">ログインが、</span><span class="nw">必要です。</span></p>
     <div class="g-step">
       <div class="g-step-text">
@@ -111,6 +159,26 @@
       <p>目立たせたい文字を選んで、「強調」を押すと、前後に「**」が付きます。メモを閲覧するときは、<span class="mk nw">マーカー</span>で目立ちます。</p>
       <p>URLを書くと、閲覧するときに、リンクになります。メモは、5,000文字まで書けます。</p>
     </div>
+  </section>
+
+  <!-- ===== 6. ほかの機能 ===== -->
+  <section class="section g-section" id="others">
+    <h2><span class="g-no">6</span>ほかの機能</h2>
+    <p class="g-lead">基本の操作のほかに、次の機能があります。</p>
+    <table class="g-table">
+      <tbody>
+        <tr><th scope="row">検索</th><td>キーワードで、テーマ名・バケツ・カード・解説・ポイント・メモを探せます</td></tr>
+        <tr><th scope="row">カテゴリの絞り込み</th><td>科目(憲法、行政法など)を、複数選んで絞れます</td></tr>
+        <tr><th scope="row">ブックマーク</th><td>テーマに★を付けられます。★を付けたテーマや、メモを書いたテーマだけを、一覧に表示することもできます(ログイン後)</td></tr>
+        <tr><th scope="row">並べ替え</th><td>テーマ順、おすすめ順、正答率が低い順、最終回答日が古い順など。ログイン後は、周回・2連続正解をもとにした並べ替えも使えます</td></tr>
+        <tr><th scope="row">⭐おすすめのテーマへ</th><td>苦手さ、間が空いた期間、解いた回数をもとに、いま解くとよいテーマを開きます</td></tr>
+        <tr><th scope="row">学習の記録</th><td>周回、2連続正解、進み具合を見られます。自分だけに表示されます(ログイン後)</td></tr>
+        <tr><th scope="row">2連続正解をめざすカードだけ解く</th><td>テーマの画面のスイッチで、まだ2連続で正解していないカードだけを出題します(ログイン後)</td></tr>
+        <tr><th scope="row">バケツシャッフル</th><td>バケツの並びを入れ替えます。位置で覚えてしまうのを防げます(対応しているテーマのみ)</td></tr>
+        <tr><th scope="row">成績のリセット</th><td>テーマごとに、正答率と解答履歴を消します。元に戻せません(ログイン後)</td></tr>
+        <tr><th scope="row">間違いの報告</th><td>各テーマの一番下から、間違い・ご要望を送れます</td></tr>
+      </tbody>
+    </table>
   </section>
 
   <!-- ===== 最後 ===== -->
