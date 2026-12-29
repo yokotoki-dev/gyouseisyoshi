@@ -178,8 +178,7 @@ h1, h2, h3, p, ul { margin-top: 0; }
 .free-name { margin: 0; font-family: var(--serif); font-size: 22px; font-weight: 700; line-height: 1.4; }
 .free-num { margin: 8px 0 0; font-size: 14px; }
 .free-num b { font-size: 24px; font-family: var(--serif); }
-.free-note { margin: 20px 0 0; font-size: 13.5px; color: #4a463d; }
-.free-btn { margin-top: 18px; }
+.free-btn { margin-top: 24px; }
 .hero-note { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 
 /* ===== 料金 ===== */
