@@ -720,14 +720,14 @@
       main.appendChild(b);
     }
     // 有料のテーマで、まだ購入していないユーザーには、鍵アイコンを表示する
-    // (有料カテゴリの中の、無料のお試しテーマには、鍵ではなく「無料」の印を付ける)
+    // (無料のテーマには、鍵ではなく「無料」の印を付ける。科目ごと無料でも、有料科目の中のお試しテーマでも同じ)
     if (!t.isFreeTheme && !isPremiumUser) {
       const lock = makeEl('span', 'theme-link-lock', '🔒');
       lock.title = '有料テーマ';
       main.appendChild(lock);
-    } else if (t.isTrial && !isPremiumUser) {
+    } else if (t.isFreeTheme && !isPremiumUser) {
       const tag = makeEl('span', 'theme-link-free', '無料');
-      tag.title = 'お試しで、無料で使えるテーマ';
+      tag.title = t.isTrial ? 'お試しで、無料で使えるテーマ' : '無料で使えるテーマ';
       main.appendChild(tag);
     }
 
@@ -851,10 +851,20 @@
     });
   }
 
+  // 画面の上に、短い案内を数秒だけ出す(操作の結果が、見た目に出ない場面で使う)
+  let toastTimer = null;
+  function showToast(text) {
+    const el = $('toast');
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
+  }
+
   // ログイン済みユーザーのみブックマークをSupabaseに永続化する
   async function toggleThemeBookmark(theme) {
     const user = await getCurrentUser();
-    if (!user) return; // 未ログイン時は何もしない(今後ログイン導線を追加)
+    if (!user) { showToast('ブックマークするには、ログインが必要です。'); return; }
 
     theme.isBookmarked = !theme.isBookmarked;
     if (theme.isBookmarked) {
@@ -1769,24 +1779,63 @@
   }
 
   // 解除コードの確認
-  async function redeemCode() {
-    const code = $('redeem-code-input').value.trim();
+  // 何が起きたかが、そのつど、画面に出るようにする(同じ失敗が続いても、変化が見えるように、回数と動きを付ける)
+  let redeemFailCount = 0;
+  function setRedeemMessage(kind, text) {
     const msgEl = $('redeem-message');
-    if (!code) return;
+    msgEl.hidden = false;
+    msgEl.className = 'redeem-message ' + kind;
+    msgEl.textContent = text;
+    if (kind === 'error') {
+      void msgEl.offsetWidth;            // 続けて同じ失敗をしても、動きが、もう一度、最初から始まるように
+      msgEl.classList.add('flash');
+    }
+    $('redeem-code-input').classList.toggle('error', kind === 'error');
+  }
+
+  async function redeemCode() {
+    const input = $('redeem-code-input');
+    const btn = $('redeem-code-btn');
+    const code = input.value.trim();
+    if (!code) { setRedeemMessage('error', 'コードを入力してください。'); input.focus(); return; }
 
     const user = await getCurrentUser();
-    msgEl.hidden = false;
-    if (!user) {
-      msgEl.textContent = '先にログインしてください。';
+    if (!user) { setRedeemMessage('error', '先にログインしてください。'); return; }
+
+    btn.disabled = true;
+    setRedeemMessage('pending', '確認しています…');
+    let data = null, error = null;
+    try {
+      ({ data, error } = await supabaseClient.functions.invoke('redeem-code', { body: { code } }));
+    } catch (e) {
+      error = e;
+    } finally {
+      btn.disabled = false;
+    }
+
+    if (!error && !(data && data.error)) {
+      redeemFailCount = 0;
+      setRedeemMessage('success', '解除しました。反映しています…');
+      if (currentThemeId) loadTheme(currentThemeId, { keepLock: true });
       return;
     }
 
-    const { data, error } = await supabaseClient.functions.invoke('redeem-code', { body: { code } });
-    if (error || data?.error) {
-      msgEl.textContent = 'コードが正しくないか、エラーが発生しました。';
+    // 失敗の種類を見分ける(サーバーの返事の番号: 400=コードが違う、429=試行が多すぎる、401=ログインが切れた、それ以外=不具合・通信)
+    const status = error && error.context && error.context.status;
+    if (status === 429) {
+      setRedeemMessage('error', '試行回数が多すぎます。15分ほど待ってから、もう一度お試しください。');
+    } else if (status === 401) {
+      setRedeemMessage('error', 'ログインが切れています。もう一度ログインしてください。');
+    } else if (!error || status === 400) {
+      redeemFailCount += 1;
+      let text = 'コードが正しくありません(' + redeemFailCount + '回目)。';
+      if (redeemFailCount >= 2) text += '購入後にお渡しした文字列を、そのまま貼り付けてください。大文字・小文字や、全角・半角も確認してください。';
+      if (redeemFailCount >= 3) text += '続けて間違えると、15分ほど、試せなくなります。';
+      setRedeemMessage('error', text);
+      input.focus();
+      input.select();
     } else {
-      msgEl.textContent = '解除しました。反映しています…';
-      if (currentThemeId) loadTheme(currentThemeId, { keepLock: true });
+      setRedeemMessage('error', 'エラーが発生しました。コードの間違いではない可能性があります。しばらくしてから、もう一度お試しください。');
     }
   }
 

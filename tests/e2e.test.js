@@ -1315,7 +1315,29 @@ test('有料テーマ: 未購入はロック、解除コードで開く、購入
   const b = await open({ loggedIn: true });
   await openTheme(b, '有料テーマ');
   await b.fill('#redeem-code-input', 'BAD'); await b.click('#redeem-code-btn'); await pause(b);
-  eq(await b.textContent('#redeem-message'), 'コードが正しくないか、エラーが発生しました。');
+  eq(await b.textContent('#redeem-message'), 'コードが正しくありません(1回目)。');
+  eq(await b.locator('#redeem-message').evaluate(e => e.classList.contains('error')), true, '失敗は、赤い表示のはず');
+  eq(await b.locator('#redeem-code-input').evaluate(e => e.classList.contains('error')), true, '入力欄にも、失敗の印が付くはず');
+  // 2回目・3回目: 回数が増え、ヒントと、止まる予告が出る(同じ失敗が続いても、変化が見える)
+  await b.fill('#redeem-code-input', 'BAD2'); await b.click('#redeem-code-btn'); await pause(b);
+  const m2 = await b.textContent('#redeem-message');
+  ok(m2.startsWith('コードが正しくありません(2回目)。') && m2.includes('全角・半角'), '2回目のヒントが出ていません: ' + m2);
+  ok(!m2.includes('15分'), '2回目では、まだ止まる予告は出さない');
+  await b.fill('#redeem-code-input', 'BAD3'); await b.click('#redeem-code-btn'); await pause(b);
+  const m3 = await b.textContent('#redeem-message');
+  ok(m3.startsWith('コードが正しくありません(3回目)。') && m3.includes('15分'), '3回目に、止まる予告が出ていません: ' + m3);
+  // 空のまま押したら、案内が出る(何も起きないように見せない)
+  await b.fill('#redeem-code-input', ''); await b.click('#redeem-code-btn'); await pause(b);
+  eq(await b.textContent('#redeem-message'), 'コードを入力してください。');
+  // 試行が多すぎる(429)・ログイン切れ(401)・サーバーの不具合(500)は、コードの間違いとは、別の案内にする(回数にも、数えない)
+  await b.fill('#redeem-code-input', 'LIMIT'); await b.click('#redeem-code-btn'); await pause(b);
+  ok((await b.textContent('#redeem-message')).includes('試行回数が多すぎます'), '429の案内が出ていません');
+  await b.fill('#redeem-code-input', 'EXPIRED'); await b.click('#redeem-code-btn'); await pause(b);
+  ok((await b.textContent('#redeem-message')).includes('ログインが切れています'), '401の案内が出ていません');
+  await b.fill('#redeem-code-input', 'BOOM'); await b.click('#redeem-code-btn'); await pause(b);
+  ok((await b.textContent('#redeem-message')).includes('コードの間違いではない可能性'), '500の案内が出ていません');
+  await b.fill('#redeem-code-input', 'BAD4'); await b.click('#redeem-code-btn'); await pause(b);
+  ok((await b.textContent('#redeem-message')).startsWith('コードが正しくありません(4回目)。'), '429・401・500は、間違いの回数に、数えないはず');
   await b.fill('#redeem-code-input', 'GOOD'); await b.click('#redeem-code-btn'); await pause(b, 500);
   eq(await b.locator('#lock-screen').isVisible(), false, '解除したのに、ロックが残っています');
   eq(await count(b, '#deck .card'), 2);
@@ -1332,13 +1354,17 @@ test('テーマ無料: 有料カテゴリの中の無料テーマは「無料」
   eq(await count(p, '.theme-link'), 5);
   eq(await count(p, '.theme-link-lock'), 1, '鍵は、ほかの有料テーマの1つだけのはず');
   ok((await p.locator('.theme-link:has(.theme-link-lock)').textContent()).includes('別の有料'), '鍵が、別の有料テーマに付いていません');
-  eq(await count(p, '.theme-link-free'), 1);
-  const trial = p.locator('.theme-link:has(.theme-link-free)');
-  ok((await trial.textContent()).includes('有料テーマ'), '「無料」の印が、お試しテーマに付いていません');
+  // 無料のテーマには、すべて「無料」の印が付く: 無料カテゴリの3テーマ + 有料カテゴリの中のお試し1テーマ = 4つ
+  eq(await count(p, '.theme-link-free'), 4);
+  const trial = p.locator('.theme-link:has(.theme-link-free)', { hasText: '有料テーマ' });
+  eq(await trial.count(), 1);
   eq(await trial.locator('.theme-link-free').textContent(), '無料');
+  eq(await trial.locator('.theme-link-free').getAttribute('title'), 'お試しで、無料で使えるテーマ');
   eq(await count(p, '.theme-link:has(.theme-link-lock):has(.theme-link-free)'), 0, '鍵と無料が、同じテーマに付いています');
-  // 無料カテゴリ(憲法)のテーマには、「無料」の印は付かない(カテゴリごと無料なので)
-  eq(await p.locator('.theme-link', { hasText: '直接請求' }).locator('.theme-link-free').count(), 0);
+  // 無料カテゴリ(憲法)のテーマにも、「無料」の印が付く(科目ごと無料でも、見分けがつくように)。説明文は、お試しとは、別
+  const whole = p.locator('.theme-link', { hasText: '直接請求' }).locator('.theme-link-free');
+  eq(await whole.count(), 1);
+  eq(await whole.getAttribute('title'), '無料で使えるテーマ');
   noErrors(p);
 });
 
@@ -1600,8 +1626,8 @@ test('おすすめ(一覧): 右側の理由は2行に積む(スマホで、テ�
   });
   eq(r.text, '直近の正答率 30%・6日前'); eq(r.lines, 2); eq(r.stacked, true, '2行に積まれていません');
   ok(r.accW <= 110, `右側が広すぎます: ${r.accW}px`);
-  ok(r.titleW >= 120, `テーマ名の幅が足りません(1文字ずつ折り返します): ${r.titleW}px`);
-  ok(r.rowH <= 110, `行が高すぎます: ${r.rowH}px`);
+  ok(r.titleW >= 90, `テーマ名の幅が足りません(1文字ずつ折り返します): ${r.titleW}px`);   // 「無料」の印・メモ・2行の理由が、全部そろう、いちばん窮屈な行(印を付けたぶん、120→90)
+  ok(r.rowH <= 125, `行が高すぎます: ${r.rowH}px`);   // 「無料」の印が付いたぶん、いちばん窮屈な行は、テーマ名が3行になる(110→125)
   // 未挑戦は、1行のまま
   eq(await p.evaluate(() => [...document.querySelectorAll('.theme-link-accuracy')].filter(e => e.textContent === '未挑戦').every(e => !e.classList.contains('two-line'))), true);
   noErrors(p);
@@ -1718,7 +1744,7 @@ test('無料のみ: 未購入には「無料のみ」ボタンが出て、押す
   eq(await p.evaluate(() => document.getElementById('filter-free-btn').classList.contains('active')), true);
   eq(await count(p, '.theme-link'), 4, '無料のテーマだけ(無料カテゴリ3+お試し1)になるはず');
   eq(await count(p, '.theme-link-lock'), 0, '有料テーマが混ざっています');
-  eq(await count(p, '.theme-link-free'), 1, 'お試しテーマの「無料」の印は、残るはず');
+  eq(await count(p, '.theme-link-free'), 4, '無料のテーマの「無料」の印は、残るはず');
   ok(!(await p.locator('#theme-list').textContent()).includes('別の有料'), '有料テーマが、残っています');
   await p.click('.filter-btn[data-filter="all"]'); await pause(p, 200);
   eq(await count(p, '.theme-link'), 5, '「すべて」に戻すと、全部出るはず');
@@ -1898,8 +1924,17 @@ test('ログイン(上部のボタン): 一覧の画面から押したときは�
 
 test('ブックマーク: 一覧と問題画面の両方で切り替えられ、絞り込みに使える', async () => {
   const a = await open({});
+  eq(await a.locator('#toast').isVisible(), false, '案内が、最初から出ています');
   await a.locator('.theme-link', { hasText: '直接請求' }).locator('.theme-link-star').click(); await pause(a);
   eq((await dbRows(a, 'user_bookmarks')).length, 0, '未ログインで保存されています');
+  eq(await a.textContent('#toast'), 'ブックマークするには、ログインが必要です。');
+  eq(await a.locator('#toast').isVisible(), true, '未ログインで星を押したのに、案内が出ません');
+  // 問題画面の「ブックマーク」ボタンでも、同じ案内が出る
+  await a.waitForTimeout(3700);
+  eq(await a.locator('#toast').isVisible(), false, '案内が、数秒で消えるはず');
+  await a.locator('.theme-link', { hasText: '直接請求' }).click(); await pause(a, 300);
+  await a.click('#theme-bookmark-btn'); await pause(a);
+  eq(await a.locator('#toast').isVisible(), true, '問題画面のボタンでも、案内が出るはず');
 
   const p = await open({ loggedIn: true });
   await p.locator('.theme-link', { hasText: '直接請求' }).locator('.theme-link-star').click(); await pause(p, 250);
