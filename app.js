@@ -17,7 +17,7 @@
 
   // 有料テーマのロック画面から飛ぶ、STORESの商品ページのURL(商品ページができたら、ここに入れる)。
   // 空のままなら、ロック画面の「STORES で購入する」ボタンは、出ない(リンク切れを見せないため)
-  const STORES_PRODUCT_URL = '';
+  const STORES_PRODUCT_URL = 'https://yokotoki.stores.jp/items/6b3580af79261c9eff09d46b';
   // 「間違いの報告」フォーム(Googleフォーム)。URLを空にすると、報告のリンクは出ない。
   // entry.数字 は、フォームの「⋮ > 事前入力したURLを取得」で作ったURLにある、質問ごとの番号
   const REPORT_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSe22JVe5J4cXIhJT4IPxh3skRX_vM41Zfq_5QXwUvhgLDojjA/viewform';
