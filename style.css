@@ -195,6 +195,7 @@
   .theme-link-right { flex: none; }
   .theme-link-arrow { color: var(--muted); }
   .list-empty { color: var(--muted); font-size: 14px; text-align: center; padding: 24px 0; }
+  .list-loading { color: var(--muted); font-size: 14px; text-align: center; padding: 24px 0; }   /* 一覧が出るまで(データを取得しているあいだ)の表示。一覧を描くと、置き換わる */
   .footer-link { text-align: center; margin-top: 32px; font-size: 12px; }
   .footer-link a { color: var(--muted); }
   .list-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }

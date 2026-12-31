@@ -335,6 +335,16 @@
   }
 
   async function buildThemeSequence() {
+    // ログイン中なら、進捗(ブックマーク・正答率・課金状態など)の取得を、テーマの取得と同時に始める。
+    // (順番に取ると、通信の往復が、1段ぶん増えて、一覧が出るのが遅くなる。失敗したときは、これまで通り、あとで取り直す)
+    const earlyProgress = getCurrentUser()
+      .then(u => {
+        if (!u) return null;
+        const promise = fetchProgressRows(u);
+        promise.catch(() => {});   // 使われずに終わっても、「処理されないエラー」にしない(使うときは、そこで、これまで通りに失敗する)
+        return { userId: u.id, promise };
+      })
+      .catch(() => null);
     const [
       { data: categories, error: catErr },
       { data: themes, error: themeErr },
@@ -374,11 +384,28 @@
           passCounts: null       // 正解した回数ごとのカード枚数(周回のもと)
         }));
     });
-    await loadUserProgress();
+    await loadUserProgress(await earlyProgress);
+  }
+
+  // 進捗の取得(通信だけ。themeSequence には触れない)。
+  // 一覧のテーマの取得と、同時に始められる(進捗の取得は、テーマの取得の結果を、必要としないため)
+  function fetchProgressRows(user) {
+    return Promise.all([
+      supabaseClient.from('user_bookmarks').select('theme_id').eq('user_id', user.id),
+      supabaseClient.from('user_theme_accuracy').select('theme_id, total, correct, last_answered_at').eq('user_id', user.id),
+      // おすすめ用の直近の正答率(migration-recent-accuracy.sql)。1回目の解答だけ・新しい順に20件
+      supabaseClient.from('user_theme_recent_accuracy').select('theme_id, recent_total, recent_correct').eq('user_id', user.id),
+      supabaseClient.from('user_theme_notes').select('theme_id').eq('user_id', user.id),   // メモがあるテーマ(中身は、取らない)
+      // 学習の記録の集計(migration-progress.sql)。「何回連続で正解したら、連続正解か」は、アプリの定数を、そのまま渡す
+      supabaseClient.rpc('get_progress_summary', { target: STREAK_TARGET }),
+      supabaseClient.rpc('get_daily_counts', { tz: getTimeZone(), days: 14 }),
+      fetchPremiumStatus(user)
+    ]);
   }
 
   // テーマ単位のブックマーク・正答率・課金状態を取得して themeSequence に反映する
-  async function loadUserProgress() {
+  // prefetched: buildThemeSequence が、テーマの取得と同時に始めておいた、進捗の取得(同じユーザーのときだけ使う)
+  async function loadUserProgress(prefetched) {
     const user = await getCurrentUser();
     if (!user) {
       isPremiumUser = false;
@@ -409,17 +436,7 @@
       { data: noteRows, error: noteErr },
       { data: summaryRows, error: summaryErr },
       { data: dailyRows, error: dailyErr }
-    ] = await Promise.all([
-      supabaseClient.from('user_bookmarks').select('theme_id').eq('user_id', user.id),
-      supabaseClient.from('user_theme_accuracy').select('theme_id, total, correct, last_answered_at').eq('user_id', user.id),
-      // おすすめ用の直近の正答率(migration-recent-accuracy.sql)。1回目の解答だけ・新しい順に20件
-      supabaseClient.from('user_theme_recent_accuracy').select('theme_id, recent_total, recent_correct').eq('user_id', user.id),
-      supabaseClient.from('user_theme_notes').select('theme_id').eq('user_id', user.id),   // メモがあるテーマ(中身は、取らない)
-      // 学習の記録の集計(migration-progress.sql)。「何回連続で正解したら、連続正解か」は、アプリの定数を、そのまま渡す
-      supabaseClient.rpc('get_progress_summary', { target: STREAK_TARGET }),
-      supabaseClient.rpc('get_daily_counts', { tz: getTimeZone(), days: 14 }),
-      fetchPremiumStatus(user)
-    ]);
+    ] = await (prefetched && prefetched.userId === user.id ? prefetched.promise : fetchProgressRows(user));
     if (bookmarkErr) console.error('ブックマーク取得エラー:', bookmarkErr);
     if (accuracyErr) console.error('正答率取得エラー:', accuracyErr);
     // 直近の正答率が取れないとき(SQLが、まだ流されていない・通信の失敗)は、おすすめが、累計の正答率で代用する

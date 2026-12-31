@@ -10,6 +10,8 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <!-- OGP(og:url / og:image など、SNSで共有したときの表示)は、ドメインが決まってから足す(絵は og-image.png に用意済み。絶対URLが必要なため) -->
+<!-- データの取得先(Supabase)への接続を、スクリプトの読み込みと並行して、先に済ませておく(最初の通信が速くなる)。CSPの connect-src と、同じ住所 -->
+<link rel="preconnect" href="https://alrieisjlvvmlsocnjxw.supabase.co" crossorigin>
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
@@ -70,7 +72,7 @@
       </div>
       <button class="mode-toggle-btn" id="list-shuffle-toggle-btn">🔀 バケツシャッフルOFF</button>
     </div>
-    <div id="theme-list"></div>
+    <div id="theme-list"><p class="list-loading" id="list-loading" role="status">テーマを読み込み中…</p></div>
     <p class="footer-link"><a href="../">ヨコトキについて</a>　|　<a href="../guide/">使い方</a>　|　<a href="../terms.html">利用規約</a>　|　<a href="../privacy.html">プライバシーポリシー</a></p>
   </div>
 
