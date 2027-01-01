@@ -284,6 +284,7 @@
 
     currentUser = session?.user || null;
     renderAuthArea(currentUser);
+    updateSortButtons();   // ログイン中だけ出す表示(並べ替え・おすすめ)を、すぐ整える
     const userId = currentUser?.id || null;
     if (userId === lastKnownUserId) return; // 前回と同じユーザーのままなら、何もしない
     lastKnownUserId = userId;
@@ -948,14 +949,15 @@
   }
 
   // 並べ替えの選択欄(開いて、選ぶ。「テーマ順」を選ぶと、並べ替えなし)
-  // needsProgress: 学習の記録の集計を使う並べ替え(ログイン中で、集計が取れているときだけ出す)
+  // needsLogin: 学習の記録(ログイン中にだけ残る、解答の記録)をもとにする並べ替え(ログイン中だけ出す)
+  // needsProgress: 学習の記録の集計(DBの関数)まで使う並べ替え(ログイン中で、集計が取れているときだけ出す)
   const SORT_BUTTONS = [
     { id: 'sort-none-btn',      mode: 'none',         label: 'テーマ順' },
-    { id: 'sort-recommend-btn', mode: 'recommend',    label: 'おすすめ順' },
+    { id: 'sort-recommend-btn', mode: 'recommend',    label: 'おすすめ順', needsLogin: true },
     { id: 'sort-round-btn',     mode: 'round',        label: '周回の未消化が多い順', needsProgress: true },
     { id: 'sort-mastery-btn',   mode: 'mastery',      label: `${streakLabel()}をめざすカードが多い順`, needsProgress: true },
-    { id: 'sort-toggle-btn',    mode: 'accuracy',     label: '正答率が低い順' },
-    { id: 'sort-by-date-btn',   mode: 'lastAnswered', label: '最終回答日が古い順' }
+    { id: 'sort-toggle-btn',    mode: 'accuracy',     label: '正答率が低い順', needsLogin: true },
+    { id: 'sort-by-date-btn',   mode: 'lastAnswered', label: '最終回答日が古い順', needsLogin: true }
   ];
 
   // 学習の記録の表示を出せるか(ログイン中で、DBの集計が取れている)
@@ -968,18 +970,31 @@
     $('sort-select').setAttribute('aria-expanded', String(open));
   }
 
+  // その並べ替えを、いま使えるか(ログインなし: テーマ順だけ。ログイン中: 記録をもとにするもの。集計が取れているとき: 周回・連続正解も)
+  function isSortUsable(mode) {
+    const b = SORT_BUTTONS.find(x => x.mode === mode);
+    if (!b) return true;
+    if (b.needsProgress) return masteryFeatureOn();
+    if (b.needsLogin) return !!currentUser;
+    return true;
+  }
+
   function updateSortButtons() {
-    // 集計を使う並べ替えは、使えないとき、選択肢ごと隠す(選んだまま使えなくなったときは、テーマ順に戻す)
-    const needs = mode => (SORT_BUTTONS.find(b => b.mode === mode) || {}).needsProgress;
-    if (needs(sortMode) && !masteryFeatureOn()) sortMode = 'none';
-    if (needs(activeThemeSortMode) && !masteryFeatureOn()) activeThemeSortMode = 'none';
-    SORT_BUTTONS.forEach(({ id, mode, label, needsProgress }) => {
+    // 記録をもとにする並べ替えは、使えないとき、選択肢ごと隠す(選んだまま使えなくなったときは、テーマ順に戻す)。
+    // ログインなしは、「テーマ順」だけになるので、「並べ替え」の欄と、「おすすめのテーマへ」のボタンも出さない
+    if (!isSortUsable(sortMode)) sortMode = 'none';
+    if (!isSortUsable(activeThemeSortMode)) activeThemeSortMode = 'none';
+    const loggedIn = !!currentUser;
+    $('sort-filter').hidden = !loggedIn;
+    $('recommend-theme-btn').hidden = !loggedIn;
+    if (!loggedIn) { setSortPanelOpen(false); showRecommendNote(''); }
+    SORT_BUTTONS.forEach(({ id, mode, label }) => {
       const btn = $(id);
       const selected = sortMode === mode;
       btn.classList.toggle('active', selected);
       btn.setAttribute('aria-pressed', String(selected));
       btn.firstElementChild.textContent = selected ? '✓' : '';
-      if (needsProgress) btn.hidden = !masteryFeatureOn();
+      btn.hidden = !isSortUsable(mode);
       if (selected) $('sort-summary').textContent = label;
     });
   }
@@ -1146,6 +1161,7 @@
   // 「おすすめのテーマへ」: 一覧での絞り込みの範囲内で、開けるテーマのうち、おすすめの点数が一番高いものを開く
   // (いま開いているテーマは、除く。直前に解いたテーマの正答率などを、一覧に反映してから、選ぶ)
   async function goToRecommendedTheme() {
+    if (!currentUser) return;   // おすすめは、学習の記録をもとにする(ログインなしでは、ボタンも出さない)
     if (!await ensureThemeSequence()) return;
     await loadUserProgress();
     const pool = getActiveThemePool(true).filter(t => t.id !== currentThemeId && !isLockedTheme(t, isPremiumUser));
@@ -1313,7 +1329,7 @@
         box.appendChild(row);
       });
       body.appendChild(box);
-      if (!isPremiumUser && groups.some(g => g.locked)) body.appendChild(makeEl('p', 'record-note', '「有料」の分野は、購入すると、同じ場所に進み具合が出ます。全体の周回は、いま解ける範囲で数えています。'));
+      if (!isPremiumUser && groups.some(g => g.locked)) body.appendChild(makeEl('p', 'record-note', '「有料」の分野は、購入すると、同じ場所に進捗状況が出ます。全体の周回は、いま解ける範囲で数えています。'));
     }
 
     // シェア

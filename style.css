@@ -404,6 +404,7 @@
   .lock-icon { font-size: 32px; margin-bottom: 12px; }
   .lock-title { font-size: 16px; font-weight: 600; margin: 0 0 6px; color: var(--primary); }
   .lock-desc { font-size: 13px; color: var(--muted); margin: 0 0 24px; }
+  .lock-desc .nw { white-space: nowrap; }   /* 1文字だけが、次の行に残らないように、まとまりで折り返す */
   .lock-button {
     background: var(--primary);
     color: #fff;
@@ -413,6 +414,7 @@
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
+    text-decoration: none;   /* 「販売ページで購入する」は、リンク(a)なので、下線を消す */
   }
   @media (hover: hover) { .lock-button:hover { background: var(--primary-light); } }
   .lock-steps { text-align: left; max-width: 320px; margin: 24px auto 0; padding-left: 22px; font-size: 13px; line-height: 1.8; color: var(--ink); }
@@ -466,6 +468,7 @@
     font-weight: 600;
     cursor: pointer;
   }
+  .next-theme-btn[hidden] { display: none; }   /* display指定が、hidden属性に勝ってしまうため */
   @media (hover: hover) { .next-theme-btn:hover { background: #eef1f6; } }
   /* おすすめと次へは、1段に2つ並べる */
   .recommend-theme-btn { background: var(--primary-light); border-color: var(--primary-light); color: #fff; }

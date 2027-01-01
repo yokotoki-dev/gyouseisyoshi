@@ -50,7 +50,7 @@
       <button class="filter-btn" data-filter="memo">📝 メモあり</button>
       <button class="filter-btn" id="filter-free-btn" data-filter="free" hidden>🆓 無料のみ</button>
     </div>
-    <div class="sort-filter">
+    <div class="sort-filter" id="sort-filter" hidden>
       <button type="button" id="sort-select" class="sort-select" aria-expanded="false" aria-controls="sort-panel">
         <b>並べ替え</b>
         <span id="sort-summary">テーマ順</span>
@@ -152,10 +152,10 @@
     <div id="lock-screen" class="lock-screen" hidden>
       <div class="lock-icon">🔒</div>
       <p class="lock-title">このテーマは、購入すると使えます</p>
-      <p class="lock-desc">STORES で購入すると、解除コードが手に入ります</p>
-      <a class="lock-button" id="lock-store-link" target="_blank" rel="noopener">STORES で購入する</a>
+      <p class="lock-desc"><span class="nw">販売ページで購入すると、</span><span class="nw">解除コードが手に入ります</span></p>
+      <a class="lock-button" id="lock-store-link" target="_blank" rel="noopener">販売ページで購入する</a>
       <ol class="lock-steps">
-        <li>STORES で購入して、解除コードを確認する</li>
+        <li>販売ページで購入して、解除コードを確認する</li>
         <li>Google アカウントでログインする</li>
         <li>下の欄にコードを入れて、「解除する」を押す</li>
       </ol>
@@ -178,7 +178,7 @@
       <div id="tip-body" class="tip-body" hidden></div>
     </section>
     <div class="next-theme-row">
-      <button class="next-theme-btn recommend-theme-btn" id="recommend-theme-btn">⭐ おすすめのテーマへ</button>
+      <button class="next-theme-btn recommend-theme-btn" id="recommend-theme-btn" hidden>⭐ おすすめのテーマへ</button>
       <button class="next-theme-btn" id="next-theme-btn">次のテーマへ →</button>
     </div>
     <p class="recommend-reason" id="recommend-reason" hidden></p>
